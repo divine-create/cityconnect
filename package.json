@@ -1,0 +1,33 @@
+{
+  "name": "cityconnect",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down -v && docker compose up -d",
+    "dev": "turbo dev",
+    "dev:api": "turbo dev --filter=@cityconnect/api",
+    "dev:resident": "turbo dev --filter=@cityconnect/resident",
+    "dev:merchant": "turbo dev --filter=@cityconnect/merchant",
+    "dev:admin": "turbo dev --filter=@cityconnect/admin",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "db:reset": "prisma migrate reset --force",
+    "build": "turbo build",
+    "test": "turbo test",
+    "test:api": "turbo test --filter=@cityconnect/api",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.5",
+    "@typescript-eslint/eslint-plugin": "^7.10.0",
+    "@typescript-eslint/parser": "^7.10.0",
+    "eslint": "^9.3.0"
+  }
+}

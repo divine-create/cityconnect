@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "CityConnect Rider",
+    "slug": "cityconnect-rider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cityconnect-rider",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ng.cityconnect.rider"
+    },
+    "android": {
+      "package": "ng.cityconnect.rider"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

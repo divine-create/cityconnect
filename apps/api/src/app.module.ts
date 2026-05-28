@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { BullModule } from '@nestjs/bullmq';
+import { AppController } from './app.controller';
+import { AuthModule } from './core/auth/auth.module';
+import { FeedModule } from './core/feed/feed.module';
+import { PaymentsModule } from './core/payments/payments.module';
+import { CommerceModule } from './modules/commerce/commerce.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['../../.env', '.env.local', '.env'],
+    }),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          url: config.get<string>('REDIS_URL') ?? 'redis://localhost:6379',
+        },
+      }),
+    }),
+    AuthModule,
+    PaymentsModule,
+    FeedModule,
+    CommerceModule,
+  ],
+  controllers: [AppController],
+})
+export class AppModule {}

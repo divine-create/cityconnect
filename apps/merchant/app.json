@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "CityConnect Merchant",
+    "slug": "cityconnect-merchant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cityconnect-merchant",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ng.cityconnect.merchant"
+    },
+    "android": {
+      "package": "ng.cityconnect.merchant"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
