@@ -33,7 +33,7 @@ function WalletContent() {
       <h1 className="mb-6 text-2xl font-bold text-[#1a1a2e]">👛 My Wallet</h1>
 
       {/* Balance card */}
-      <Card className="mb-6 bg-gradient-to-br from-[#1a1a2e] to-[#16213e] text-white">
+      <Card className="mb-6 bg-gradient-to-br from-brand-navy to-brand-dark text-white">
         <CardContent className="p-8">
           <div className="mb-1 flex items-center gap-2 text-white/70">
             <WalletIcon className="h-5 w-5" />

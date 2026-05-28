@@ -31,7 +31,7 @@ export default function HomePage() {
   return (
     <div>
       {/* Hero */}
-      <section className="bg-gradient-to-br from-[#1a1a2e] to-[#16213e] px-4 py-20 text-white">
+      <section className="bg-gradient-to-br from-brand-navy to-brand-dark px-4 py-20 text-white">
         <div className="container mx-auto max-w-3xl text-center">
           <h1 className="mb-4 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
             Everything in Yaba,{' '}
