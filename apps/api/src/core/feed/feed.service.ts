@@ -22,11 +22,12 @@ export class FeedService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    const launchDistrictId = this.config.get<string>('LAUNCH_DISTRICT_ID', 'yaba-lagos');
     await this.prisma.district.upsert({
-      where: { id: 'yaba-lagos' },
+      where: { id: launchDistrictId },
       update: {},
       create: {
-        id: 'yaba-lagos',
+        id: launchDistrictId,
         name: 'Yaba',
         city: 'Lagos',
         state: 'Lagos',
@@ -35,7 +36,7 @@ export class FeedService implements OnModuleInit {
         radius_km: 3,
       },
     });
-    this.logger.log('Launch district seeded: yaba-lagos');
+    this.logger.log(`Launch district seeded: ${launchDistrictId}`);
   }
 
   async getDistrictFeed(districtId: string, cursor?: string, limit = 20): Promise<FeedResponse> {

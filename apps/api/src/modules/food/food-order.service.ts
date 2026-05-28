@@ -1,0 +1,209 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
+import { FoodOrder, FoodRating, FoodOrderStatus, Prisma } from '@prisma/client';
+import { PrismaService } from './prisma.service';
+import { PaymentsService } from '../../core/payments/payments.service';
+import { EventBus } from '../../platform/event-bus';
+import { CreateFoodOrderDto } from './dto/create-food-order.dto';
+import { UpdateFoodOrderStatusDto } from './dto/update-food-order-status.dto';
+import { RateRestaurantDto } from './dto/rate-restaurant.dto';
+
+const DELIVERY_FEE = 500;
+
+@Injectable()
+export class FoodOrderService {
+  private readonly logger = new Logger(FoodOrderService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentsService: PaymentsService,
+    private readonly eventBus: EventBus,
+  ) {}
+
+  async createFoodOrder(customerId: string, dto: CreateFoodOrderDto): Promise<FoodOrder & { items: any[] }> {
+    const menuItemIds = dto.items.map((i) => i.menu_item_id);
+    const menuItems = await this.prisma.menuItem.findMany({
+      where: { id: { in: menuItemIds }, is_active: true, is_available: true },
+      include: { restaurant: true },
+    });
+
+    if (menuItems.length !== menuItemIds.length) {
+      throw new BadRequestException('One or more menu items not found or unavailable');
+    }
+
+    const restaurantIds = new Set(menuItems.map((m) => m.restaurant_id));
+    if (restaurantIds.size > 1 || !restaurantIds.has(dto.restaurant_id)) {
+      throw new BadRequestException('All items must belong to the specified restaurant');
+    }
+
+    const restaurant = menuItems[0].restaurant;
+    const itemMap = new Map(menuItems.map((m) => [m.id, m]));
+
+    let subtotal = new Prisma.Decimal(0);
+    const orderItems = dto.items.map((item) => {
+      const menuItem = itemMap.get(item.menu_item_id)!;
+      const unitPrice = new Prisma.Decimal(menuItem.price.toString());
+      const lineTotal = unitPrice.mul(item.quantity);
+      subtotal = subtotal.add(lineTotal);
+      return { menu_item_id: item.menu_item_id, quantity: item.quantity, unit_price: unitPrice, subtotal: lineTotal, notes: item.notes };
+    });
+
+    const deliveryFee = new Prisma.Decimal(DELIVERY_FEE);
+    const total = subtotal.add(deliveryFee);
+
+    const wallet = await this.paymentsService.getWallet(customerId);
+    if (new Prisma.Decimal(wallet.balance.toString()).lt(total)) {
+      throw new BadRequestException('Insufficient wallet balance');
+    }
+
+    const order = await this.prisma.$transaction(async (tx) => {
+      const newOrder = await tx.foodOrder.create({
+        data: {
+          restaurant_id: dto.restaurant_id,
+          customer_id: customerId,
+          total_amount: total,
+          delivery_fee: deliveryFee,
+          delivery_address: dto.delivery_address,
+          notes: dto.notes,
+          estimated_time: restaurant.prep_time_min,
+          items: {
+            create: orderItems.map((item) => ({
+              menu_item_id: item.menu_item_id,
+              quantity: item.quantity,
+              unit_price: item.unit_price,
+              subtotal: item.subtotal,
+              notes: item.notes,
+            })),
+          },
+        },
+        include: { items: true },
+      });
+      return newOrder;
+    });
+
+    try {
+      await this.paymentsService.debitWallet(
+        wallet.id,
+        total.toNumber(),
+        `Food order: ${order.id}`,
+        { order_id: order.id, restaurant_id: dto.restaurant_id },
+      );
+    } catch (err) {
+      this.logger.error(`Wallet debit failed for food order ${order.id}: ${err}`);
+      await this.prisma.foodOrder.update({
+        where: { id: order.id },
+        data: { status: FoodOrderStatus.CANCELLED },
+      });
+      throw err;
+    }
+
+    if (restaurant.prep_time_min < 20) {
+      await this.eventBus.emit({
+        type: 'FAST_DELIVERY_AVAILABLE',
+        restaurant_id: restaurant.id,
+        restaurant_name: restaurant.name,
+        eta_minutes: restaurant.prep_time_min,
+        district_id: restaurant.district_id,
+      });
+    }
+
+    return order;
+  }
+
+  async updateFoodOrderStatus(
+    restaurantUserId: string,
+    orderId: string,
+    dto: UpdateFoodOrderStatusDto,
+  ): Promise<FoodOrder> {
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { user_id: restaurantUserId } });
+    if (!restaurant) throw new NotFoundException('Restaurant not found');
+
+    const order = await this.prisma.foodOrder.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.restaurant_id !== restaurant.id) throw new ForbiddenException('Order does not belong to your restaurant');
+
+    const updated = await this.prisma.foodOrder.update({
+      where: { id: orderId },
+      data: { status: dto.status },
+    });
+
+    if (dto.status === FoodOrderStatus.DELIVERED) {
+      try {
+        const restaurantWallet = await this.paymentsService.getWallet(restaurant.user_id);
+        await this.paymentsService.creditWallet(
+          restaurantWallet.id,
+          order.total_amount.toNumber(),
+          `Food order payout: ${order.id}`,
+          { order_id: order.id, customer_id: order.customer_id },
+        );
+      } catch (err) {
+        this.logger.error(`Restaurant credit failed for order ${order.id}: ${err}`);
+      }
+    }
+
+    return updated;
+  }
+
+  async rateRestaurant(customerId: string, dto: RateRestaurantDto): Promise<FoodRating> {
+    const order = await this.prisma.foodOrder.findUnique({ where: { id: dto.order_id } });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.customer_id !== customerId) throw new ForbiddenException('Order does not belong to you');
+    if (order.status !== FoodOrderStatus.DELIVERED) {
+      throw new BadRequestException('Can only rate after delivery');
+    }
+
+    const existing = await this.prisma.foodRating.findUnique({ where: { order_id: dto.order_id } });
+    if (existing) throw new ConflictException('Order already rated');
+
+    const rating = await this.prisma.foodRating.create({
+      data: {
+        restaurant_id: order.restaurant_id,
+        customer_id: customerId,
+        order_id: dto.order_id,
+        rating: dto.rating,
+        comment: dto.comment,
+      },
+    });
+
+    const agg = await this.prisma.foodRating.aggregate({
+      where: { restaurant_id: order.restaurant_id },
+      _avg: { rating: true },
+      _count: { rating: true },
+    });
+
+    await this.prisma.restaurant.update({
+      where: { id: order.restaurant_id },
+      data: {
+        avg_rating: agg._avg.rating ?? 0,
+        rating_count: agg._count.rating,
+      },
+    });
+
+    return rating;
+  }
+
+  async getCustomerOrders(customerId: string): Promise<FoodOrder[]> {
+    return this.prisma.foodOrder.findMany({
+      where: { customer_id: customerId },
+      include: { items: { include: { menu_item: true } }, restaurant: true },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
+  async getRestaurantOrders(restaurantId: string, status?: FoodOrderStatus): Promise<FoodOrder[]> {
+    return this.prisma.foodOrder.findMany({
+      where: {
+        restaurant_id: restaurantId,
+        ...(status ? { status } : {}),
+      },
+      include: { items: { include: { menu_item: true } } },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+}

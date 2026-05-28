@@ -6,6 +6,8 @@ import { AuthModule } from './core/auth/auth.module';
 import { FeedModule } from './core/feed/feed.module';
 import { PaymentsModule } from './core/payments/payments.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
+import { FoodModule } from './modules/food/food.module';
+import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { CommerceModule } from './modules/commerce/commerce.module';
     PaymentsModule,
     FeedModule,
     CommerceModule,
+    FoodModule,
+    HealthModule,
   ],
   controllers: [AppController],
 })

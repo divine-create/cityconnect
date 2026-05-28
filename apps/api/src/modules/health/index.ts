@@ -1,2 +1,1 @@
-// health vertical module — implementation TBD
-export {};
+export { HealthModule } from './health.module';

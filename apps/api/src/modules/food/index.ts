@@ -1,2 +1,1 @@
-// food vertical module — implementation TBD
-export {};
+export { FoodModule } from './food.module';
