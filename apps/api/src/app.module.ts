@@ -8,6 +8,8 @@ import { PaymentsModule } from './core/payments/payments.module';
 import { CommerceModule } from './modules/commerce/commerce.module';
 import { FoodModule } from './modules/food/food.module';
 import { HealthModule } from './modules/health/health.module';
+import { HousingModule } from './modules/housing/housing.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { HealthModule } from './modules/health/health.module';
     CommerceModule,
     FoodModule,
     HealthModule,
+    HousingModule,
+    EventsModule,
   ],
   controllers: [AppController],
 })
