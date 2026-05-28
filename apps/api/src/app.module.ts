@@ -10,6 +10,7 @@ import { FoodModule } from './modules/food/food.module';
 import { HealthModule } from './modules/health/health.module';
 import { HousingModule } from './modules/housing/housing.module';
 import { EventsModule } from './modules/events/events.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { EventsModule } from './modules/events/events.module';
     HealthModule,
     HousingModule,
     EventsModule,
+    DeliveryModule,
   ],
   controllers: [AppController],
 })
