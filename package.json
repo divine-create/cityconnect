@@ -12,6 +12,7 @@
     "dev:resident": "turbo dev --filter=@cityconnect/resident",
     "dev:merchant": "turbo dev --filter=@cityconnect/merchant",
     "dev:admin": "turbo dev --filter=@cityconnect/admin",
+    "dev:web": "turbo dev --filter=@cityconnect/web",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
