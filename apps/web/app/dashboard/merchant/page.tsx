@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { BusinessGuard } from '@/components/BusinessGuard';
 import { merchantApi, type CommerceOrder } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -189,9 +190,11 @@ const navItems = [
 export default function MerchantDashboardPage() {
   return (
     <ProtectedRoute>
-      <DashboardLayout title="Merchant" navItems={navItems}>
-        <MerchantDashboardContent />
-      </DashboardLayout>
+      <BusinessGuard role="merchant">
+        <DashboardLayout title="Merchant" navItems={navItems}>
+          <MerchantDashboardContent />
+        </DashboardLayout>
+      </BusinessGuard>
     </ProtectedRoute>
   );
 }

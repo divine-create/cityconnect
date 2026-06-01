@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { BusinessGuard } from '@/components/BusinessGuard';
 import { healthApi } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 
@@ -110,9 +111,11 @@ const navItems = [{ href: '/dashboard/clinic', label: 'Appointments' }];
 export default function ClinicDashboardPage() {
   return (
     <ProtectedRoute>
-      <DashboardLayout title="Clinic" navItems={navItems}>
-        <ClinicDashboardContent />
-      </DashboardLayout>
+      <BusinessGuard role="clinic">
+        <DashboardLayout title="Clinic" navItems={navItems}>
+          <ClinicDashboardContent />
+        </DashboardLayout>
+      </BusinessGuard>
     </ProtectedRoute>
   );
 }

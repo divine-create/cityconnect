@@ -82,8 +82,8 @@ export default function HomePage() {
               Get Started
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link href="/food" className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95">
-              Browse food
+            <Link href="/business" className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95">
+              Sell on CityConnect
             </Link>
           </div>
         </div>

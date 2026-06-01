@@ -15,8 +15,8 @@ export function Footer() {
             <p className="text-sm text-white/50">Your city, connected.</p>
           </div>
           <nav className="flex gap-6 text-sm font-medium text-white/50">
-            <Link href="#" className="transition-colors hover:text-white">
-              About
+            <Link href="/business" className="transition-colors hover:text-white">
+              Sell on CityConnect
             </Link>
             <Link href="#" className="transition-colors hover:text-white">
               Help

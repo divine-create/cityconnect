@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { BusinessGuard } from '@/components/BusinessGuard';
 import { eventsApi, type Event } from '@/lib/api';
 import { formatDateTime, formatCurrency } from '@/lib/utils';
 
@@ -357,9 +358,11 @@ const navItems = [{ href: '/dashboard/organiser', label: 'Events' }];
 export default function OrganiserDashboardPage() {
   return (
     <ProtectedRoute>
-      <DashboardLayout title="Organiser" navItems={navItems}>
-        <OrganiserDashboardContent />
-      </DashboardLayout>
+      <BusinessGuard role="organiser">
+        <DashboardLayout title="Organiser" navItems={navItems}>
+          <OrganiserDashboardContent />
+        </DashboardLayout>
+      </BusinessGuard>
     </ProtectedRoute>
   );
 }

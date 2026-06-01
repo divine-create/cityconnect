@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { BusinessGuard } from '@/components/BusinessGuard';
 import { deliveryApi } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -208,9 +209,11 @@ const navItems = [{ href: '/dashboard/rider', label: 'Dashboard' }];
 export default function RiderDashboardPage() {
   return (
     <ProtectedRoute>
-      <DashboardLayout title="Rider" navItems={navItems}>
-        <RiderDashboardContent />
-      </DashboardLayout>
+      <BusinessGuard role="rider">
+        <DashboardLayout title="Rider" navItems={navItems}>
+          <RiderDashboardContent />
+        </DashboardLayout>
+      </BusinessGuard>
     </ProtectedRoute>
   );
 }

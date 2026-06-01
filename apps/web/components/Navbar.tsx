@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Menu,
   Wallet,
@@ -14,6 +14,8 @@ import {
   ShoppingBag,
   Building,
   Ticket,
+  Store,
+  LayoutDashboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -28,6 +30,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+import { BUSINESS_TYPES, getBusinessRoles, type BusinessRole } from '@/lib/businessRoles';
 
 const navLinks = [
   { href: '/', label: 'Home', icon: Home },
@@ -42,6 +45,13 @@ export function Navbar() {
   const pathname = usePathname();
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [businessRoles, setBusinessRoles] = useState<BusinessRole[]>([]);
+
+  // Business roles live in localStorage (set on onboarding); re-read whenever
+  // auth state or route changes so a freshly-onboarded dashboard link appears.
+  useEffect(() => {
+    setBusinessRoles(isAuthenticated ? getBusinessRoles() : []);
+  }, [isAuthenticated, pathname]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-white/5 bg-[#1a1a2e]/95 text-white shadow-sm backdrop-blur supports-[backdrop-filter]:bg-[#1a1a2e]/80">
@@ -117,29 +127,33 @@ export function Navbar() {
                       My Orders
                     </Link>
                   </DropdownMenuItem>
-                  {user?.role === 'MERCHANT' && (
+                  <DropdownMenuSeparator />
+                  {businessRoles.length > 0 ? (
+                    <>
+                      <DropdownMenuLabel className="text-xs font-normal text-gray-400">
+                        My businesses
+                      </DropdownMenuLabel>
+                      {businessRoles.map((role) => (
+                        <DropdownMenuItem key={role} asChild>
+                          <Link href={BUSINESS_TYPES[role].dashboard}>
+                            <LayoutDashboard className="mr-2 h-4 w-4" />
+                            {BUSINESS_TYPES[role].label}
+                          </Link>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuItem asChild>
+                        <Link href="/business">
+                          <Store className="mr-2 h-4 w-4" />
+                          Add another business
+                        </Link>
+                      </DropdownMenuItem>
+                    </>
+                  ) : (
                     <DropdownMenuItem asChild>
-                      <Link href="/dashboard/merchant">Dashboard</Link>
-                    </DropdownMenuItem>
-                  )}
-                  {user?.role === 'CLINIC_ADMIN' && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard/clinic">Dashboard</Link>
-                    </DropdownMenuItem>
-                  )}
-                  {user?.role === 'LANDLORD' && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard/landlord">Dashboard</Link>
-                    </DropdownMenuItem>
-                  )}
-                  {user?.role === 'ORGANISER' && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard/organiser">Dashboard</Link>
-                    </DropdownMenuItem>
-                  )}
-                  {user?.role === 'RIDER' && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard/rider">Dashboard</Link>
+                      <Link href="/business">
+                        <Store className="mr-2 h-4 w-4" />
+                        Sell on CityConnect
+                      </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
@@ -219,6 +233,26 @@ export function Navbar() {
                     >
                       <ShoppingBag className="h-4 w-4" />
                       My Orders
+                    </Link>
+                    <div className="my-2 h-px bg-white/10" />
+                    {businessRoles.map((role) => (
+                      <Link
+                        key={role}
+                        href={BUSINESS_TYPES[role].dashboard}
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/60 transition-all hover:bg-white/5 hover:text-white"
+                      >
+                        <LayoutDashboard className="h-4 w-4" />
+                        {BUSINESS_TYPES[role].label}
+                      </Link>
+                    ))}
+                    <Link
+                      href="/business"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#0f9b58] transition-all hover:bg-white/5"
+                    >
+                      <Store className="h-4 w-4" />
+                      {businessRoles.length > 0 ? 'Add another business' : 'Sell on CityConnect'}
                     </Link>
                   </>
                 )}

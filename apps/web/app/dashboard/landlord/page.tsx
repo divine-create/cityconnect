@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DashboardLayout } from '@/components/DashboardLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { BusinessGuard } from '@/components/BusinessGuard';
 import { housingApi, type EnquiryWithContext } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -299,9 +300,11 @@ const navItems = [{ href: '/dashboard/landlord', label: 'Properties & Enquiries'
 export default function LandlordDashboardPage() {
   return (
     <ProtectedRoute>
-      <DashboardLayout title="Landlord" navItems={navItems}>
-        <LandlordDashboardContent />
-      </DashboardLayout>
+      <BusinessGuard role="landlord">
+        <DashboardLayout title="Landlord" navItems={navItems}>
+          <LandlordDashboardContent />
+        </DashboardLayout>
+      </BusinessGuard>
     </ProtectedRoute>
   );
 }
