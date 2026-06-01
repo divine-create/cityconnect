@@ -12,9 +12,11 @@ import { Queue } from 'bullmq';
  * up but does not handle that type. Routing each concern to its own queue keeps
  * every event reaching its single intended handler.
  */
-export const DISPATCH_DELIVERY_QUEUE = 'dispatch:delivery';
-export const DISPATCH_SETTLE_FOOD_QUEUE = 'dispatch:settle:food';
-export const DISPATCH_SETTLE_COMMERCE_QUEUE = 'dispatch:settle:commerce';
+// NOTE: BullMQ uses ':' as an internal Redis key separator, so queue names must
+// not contain colons — use hyphens.
+export const DISPATCH_DELIVERY_QUEUE = 'dispatch-delivery';
+export const DISPATCH_SETTLE_FOOD_QUEUE = 'dispatch-settle-food';
+export const DISPATCH_SETTLE_COMMERCE_QUEUE = 'dispatch-settle-commerce';
 
 const JOB_OPTS = {
   attempts: 3,
