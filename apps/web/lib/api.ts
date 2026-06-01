@@ -83,14 +83,50 @@ export interface FeedEvent {
   body: string;
   districtId: string;
   createdAt: string;
+  payload?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
 }
 
+// Raw shape the API returns: a paginated envelope of snake_case events.
+interface RawFeedEvent {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  district_id: string;
+  created_at: string;
+  payload?: Record<string, unknown>;
+}
+interface FeedResponse {
+  events: RawFeedEvent[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+function mapFeedEvent(e: RawFeedEvent): FeedEvent {
+  return {
+    id: e.id,
+    type: e.type,
+    title: e.title,
+    body: e.body,
+    districtId: e.district_id,
+    createdAt: e.created_at,
+    payload: e.payload,
+    metadata: e.payload,
+  };
+}
+
 export const feedApi = {
-  getEvents: (districtId?: string) =>
+  getEvents: (districtId?: string): Promise<FeedEvent[]> =>
     apiClient
-      .get<FeedEvent[]>('/feed', { params: { districtId: districtId || process.env.NEXT_PUBLIC_DISTRICT_ID } })
-      .then((r) => r.data),
+      .get<FeedResponse | RawFeedEvent[]>('/feed', {
+        params: { districtId: districtId || process.env.NEXT_PUBLIC_DISTRICT_ID },
+      })
+      .then((r) => {
+        // Tolerate both the paginated envelope and a bare array.
+        const raw = Array.isArray(r.data) ? r.data : r.data?.events ?? [];
+        return raw.map(mapFeedEvent);
+      }),
 };
 
 // ─── Food ─────────────────────────────────────────────────────────────────────

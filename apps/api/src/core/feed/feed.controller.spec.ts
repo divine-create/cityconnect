@@ -89,11 +89,7 @@ describe('FeedController (integration)', () => {
   });
 
   describe('GET /api/v1/feed', () => {
-    it('returns 401 without auth', async () => {
-      await request(app.getHttpServer()).get('/api/v1/feed').expect(401);
-    });
-
-    it('returns 200 with events array when authenticated', async () => {
+    it('is public — returns 200 without auth, using the launch district', async () => {
       mockFeedService.getDistrictFeed.mockResolvedValue({
         events: [],
         next_cursor: null,
@@ -102,9 +98,24 @@ describe('FeedController (integration)', () => {
 
       await request(app.getHttpServer())
         .get('/api/v1/feed')
-        .set('Authorization', 'Bearer valid-token')
         .expect(200)
         .expect({ events: [], next_cursor: null, has_more: false });
+
+      expect(mockFeedService.getDistrictFeed).toHaveBeenCalledWith('yaba-lagos', undefined, 20);
+    });
+
+    it('uses the districtId query param when provided', async () => {
+      mockFeedService.getDistrictFeed.mockResolvedValue({
+        events: [],
+        next_cursor: null,
+        has_more: false,
+      });
+
+      await request(app.getHttpServer())
+        .get('/api/v1/feed?districtId=ikeja-lagos')
+        .expect(200);
+
+      expect(mockFeedService.getDistrictFeed).toHaveBeenCalledWith('ikeja-lagos', undefined, 20);
     });
 
     it('passes cursor to service for paginated results', async () => {
