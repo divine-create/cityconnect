@@ -9,6 +9,13 @@ export class RateRestaurantDto {
   @Max(5)
   rating: number;
 
+  // Optional separate rating for the delivery experience.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  delivery_rating?: number;
+
   @IsOptional()
   @IsString()
   comment?: string;

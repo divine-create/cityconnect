@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, IsNumber, Min } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsNumber, IsInt, Min } from 'class-validator';
 
 export class CreateMenuItemDto {
   @IsString()
@@ -23,4 +23,12 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   is_available?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  is_staff_pick?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  sort_order?: number;
 }

@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -18,6 +19,8 @@ import { CreateMenuItemDto } from './dto/create-menu-item.dto';
 import { CreateFoodOrderDto } from './dto/create-food-order.dto';
 import { UpdateFoodOrderStatusDto } from './dto/update-food-order-status.dto';
 import { RateRestaurantDto } from './dto/rate-restaurant.dto';
+import { PauseOrdersDto } from './dto/pause-orders.dto';
+import { ReorderMenuDto } from './dto/reorder-menu.dto';
 
 @Controller('food')
 export class FoodController {
@@ -34,9 +37,10 @@ export class FoodController {
   async getDistrictRestaurants(
     @Query('district_id') districtId: string,
     @Query('cuisine_type') cuisineType?: string,
+    @Query('search') search?: string,
   ) {
     if (!districtId) throw new BadRequestException('district_id is required');
-    return this.restaurantService.getDistrictRestaurants(districtId, cuisineType);
+    return this.restaurantService.getDistrictRestaurants(districtId, cuisineType, search);
   }
 
   // NOTE: static /me routes declared before parameterized /:id to prevent shadowing
@@ -56,9 +60,30 @@ export class FoodController {
     return this.restaurantService.updateRestaurant(user.id, dto);
   }
 
+  @Post('restaurants/me/pause')
+  async pauseOrders(@CurrentUser() user: User, @Body() dto: PauseOrdersDto) {
+    return this.restaurantService.pauseOrders(user.id, dto.minutes);
+  }
+
+  @Post('restaurants/me/resume')
+  async resumeOrders(@CurrentUser() user: User) {
+    return this.restaurantService.resumeOrders(user.id);
+  }
+
+  @Get('restaurants/me/menu')
+  async getMyMenu(@CurrentUser() user: User) {
+    return this.menuService.getOwnMenu(user.id);
+  }
+
   @Post('restaurants/me/menu')
   async addMenuItem(@CurrentUser() user: User, @Body() dto: CreateMenuItemDto) {
     return this.menuService.addMenuItem(user.id, dto);
+  }
+
+  // NOTE: declared before /menu/:itemId so "reorder" isn't captured as an itemId.
+  @Patch('restaurants/me/menu/reorder')
+  async reorderMenu(@CurrentUser() user: User, @Body() dto: ReorderMenuDto) {
+    return this.menuService.reorderMenu(user.id, dto.ids);
   }
 
   @Patch('restaurants/me/menu/:itemId')
@@ -68,6 +93,11 @@ export class FoodController {
     @Body() dto: Partial<CreateMenuItemDto>,
   ) {
     return this.menuService.updateMenuItem(user.id, itemId, dto);
+  }
+
+  @Delete('restaurants/me/menu/:itemId')
+  async deleteMenuItem(@CurrentUser() user: User, @Param('itemId') itemId: string) {
+    return this.menuService.deleteMenuItem(user.id, itemId);
   }
 
   @Get('restaurants/me/orders')

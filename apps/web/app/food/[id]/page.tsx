@@ -13,19 +13,43 @@ import { CartDrawer, CartItem } from '@/components/CartDrawer';
 import { foodApi } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
-import { getSavedAddresses, saveAddress } from '@/lib/userPrefs';
+import { getSavedAddresses, saveAddress, type SavedAddress } from '@/lib/userPrefs';
+
+const cartKey = (restaurantId: string) => `cc.cart.${restaurantId}`;
 
 export default function RestaurantPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [savedAddresses, setSavedAddresses] = useState<string[]>([]);
+  const [addressNote, setAddressNote] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
   useEffect(() => {
     setSavedAddresses(getSavedAddresses());
   }, []);
+
+  // Cart persists across sessions, scoped per restaurant.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(cartKey(id));
+      if (raw) setCart(JSON.parse(raw));
+    } catch {
+      /* ignore */
+    }
+    setCartLoaded(true);
+  }, [id]);
+
+  useEffect(() => {
+    if (!cartLoaded) return;
+    try {
+      window.localStorage.setItem(cartKey(id), JSON.stringify(cart));
+    } catch {
+      /* ignore */
+    }
+  }, [cart, cartLoaded, id]);
 
   const { data: restaurant, isLoading: loadingRestaurant } = useQuery({
     queryKey: ['restaurant', id],
@@ -58,6 +82,15 @@ export default function RestaurantPage() {
     }
   };
 
+  const updateNotes = (itemId: string, notes: string) => {
+    setCart((prev) => prev.map((c) => (c.id === itemId ? { ...c, notes } : c)));
+  };
+
+  const selectAddress = (addr: SavedAddress) => {
+    setDeliveryAddress(addr.address);
+    setAddressNote(addr.note ?? '');
+  };
+
   const handleCheckout = async () => {
     if (!isAuthenticated) {
       router.push('/auth');
@@ -70,12 +103,22 @@ export default function RestaurantPage() {
     try {
       const order = await foodApi.placeOrder(
         id,
-        cart.map((item) => ({ menu_item_id: item.id, quantity: item.quantity })),
+        cart.map((item) => ({
+          menu_item_id: item.id,
+          quantity: item.quantity,
+          notes: item.notes?.trim() || undefined,
+        })),
         deliveryAddress.trim(),
+        addressNote.trim() || undefined,
       );
-      saveAddress(deliveryAddress.trim());
+      saveAddress(deliveryAddress.trim(), addressNote.trim() || undefined);
       toast.success('Order placed! Tracking your delivery.');
       setCart([]);
+      try {
+        window.localStorage.removeItem(cartKey(id));
+      } catch {
+        /* ignore */
+      }
       router.push(`/food/order/${order.id}`);
     } catch {
       toast.error('Failed to place order. Check your wallet balance and try again.');
@@ -155,30 +198,52 @@ export default function RestaurantPage() {
               <div className="space-y-3">
                 {menu
                   .filter((item) => item.category === category)
-                  .map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between rounded-2xl border bg-white p-4 shadow-sm card-lift"
-                    >
-                      <div className="flex-1 pr-3">
-                        <p className="font-medium text-[#1a1a2e]">{item.name}</p>
-                        {item.description && (
-                          <p className="text-sm text-gray-500">{item.description}</p>
-                        )}
-                        <p className="mt-1 font-semibold text-[#0f9b58]">{formatCurrency(item.price)}</p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="green"
-                        className="rounded-2xl active:scale-95"
-                        onClick={() => addToCart({ id: item.id, name: item.name, price: item.price })}
-                        disabled={!item.isAvailable || !restaurant?.is_open}
+                  .map((item) => {
+                    const available = (item.is_available ?? item.isAvailable) !== false;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center justify-between rounded-2xl border bg-white p-4 shadow-sm card-lift ${available ? '' : 'opacity-60'}`}
                       >
-                        <Plus className="mr-1 h-3.5 w-3.5" />
-                        Add
-                      </Button>
-                    </div>
-                  ))}
+                        {item.image_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.image_url}
+                            alt={item.name}
+                            className="mr-3 h-16 w-16 shrink-0 rounded-xl object-cover"
+                          />
+                        )}
+                        <div className="flex-1 pr-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-medium text-[#1a1a2e]">{item.name}</p>
+                            {item.is_popular && (
+                              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">🔥 Most ordered</span>
+                            )}
+                            {item.is_staff_pick && (
+                              <span className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">⭐ Staff pick</span>
+                            )}
+                            {!available && (
+                              <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">Sold out</span>
+                            )}
+                          </div>
+                          {item.description && (
+                            <p className="text-sm text-gray-500">{item.description}</p>
+                          )}
+                          <p className="mt-1 font-semibold text-[#0f9b58]">{formatCurrency(item.price)}</p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="green"
+                          className="rounded-2xl active:scale-95"
+                          onClick={() => addToCart({ id: item.id, name: item.name, price: item.price })}
+                          disabled={!available || !restaurant?.is_open}
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          Add
+                        </Button>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           ))}
@@ -194,16 +259,16 @@ export default function RestaurantPage() {
             <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               {savedAddresses.map((addr) => (
                 <button
-                  key={addr}
+                  key={addr.address}
                   type="button"
-                  onClick={() => setDeliveryAddress(addr)}
+                  onClick={() => selectAddress(addr)}
                   className={`shrink-0 max-w-[200px] truncate rounded-full border px-3 py-1 text-xs transition ${
-                    deliveryAddress === addr
+                    deliveryAddress === addr.address
                       ? 'border-[#0f9b58] bg-[#0f9b58]/10 text-[#0f9b58]'
                       : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
                   }`}
                 >
-                  {addr}
+                  {addr.address}
                 </button>
               ))}
             </div>
@@ -215,12 +280,19 @@ export default function RestaurantPage() {
             value={deliveryAddress}
             onChange={(e) => setDeliveryAddress(e.target.value)}
           />
+          <Input
+            className="mt-2 rounded-xl border-gray-200 text-sm focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"
+            placeholder="Note for the rider (optional) — gate code, landmark…"
+            value={addressNote}
+            onChange={(e) => setAddressNote(e.target.value)}
+          />
         </div>
       )}
 
       <CartDrawer
         items={cart}
         onUpdateQuantity={updateQuantity}
+        onUpdateNotes={updateNotes}
         onRemove={(id) => setCart((prev) => prev.filter((c) => c.id !== id))}
         onCheckout={handleCheckout}
       />

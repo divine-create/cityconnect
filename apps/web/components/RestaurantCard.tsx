@@ -14,7 +14,7 @@ const CUISINE_EMOJI: Record<string, string> = {
   Shawarma: '🌯',
 };
 
-export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
+export function RestaurantCard({ restaurant, isNew = false }: { restaurant: Restaurant; isNew?: boolean }) {
   const emoji = CUISINE_EMOJI[restaurant.cuisine_type] ?? '🍳';
 
   return (
@@ -25,6 +25,11 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
           <span className="text-6xl drop-shadow-sm transition-transform duration-200 group-hover:scale-110">
             {emoji}
           </span>
+          {isNew && (
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#0f9b58] px-2 py-0.5 text-xs font-semibold text-white shadow">
+              ✨ New
+            </span>
+          )}
           <div className="absolute right-3 top-3">
             <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
               restaurant.is_open

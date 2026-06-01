@@ -11,16 +11,18 @@ export interface CartItem {
   name: string;
   price: number;
   quantity: number;
+  notes?: string;
 }
 
 interface CartDrawerProps {
   items: CartItem[];
   onUpdateQuantity: (id: string, quantity: number) => void;
+  onUpdateNotes?: (id: string, notes: string) => void;
   onRemove: (id: string) => void;
   onCheckout: () => void;
 }
 
-export function CartDrawer({ items, onUpdateQuantity, onRemove, onCheckout }: CartDrawerProps) {
+export function CartDrawer({ items, onUpdateQuantity, onUpdateNotes, onRemove, onCheckout }: CartDrawerProps) {
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -59,32 +61,42 @@ export function CartDrawer({ items, onUpdateQuantity, onRemove, onCheckout }: Ca
           ) : (
             <div className="space-y-3">
               {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-3 rounded-xl border bg-white p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-gray-900">{item.name}</p>
-                    <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
+                <div key={item.id} className="rounded-xl border bg-white p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">{formatCurrency(item.price)}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 active:scale-95"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-medium">{item.quantity}</span>
+                      <button
+                        onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 active:scale-95"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
                     <button
-                      onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 active:scale-95"
+                      onClick={() => onRemove(item.id)}
+                      className="text-gray-300 transition-colors hover:text-red-500"
                     >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <span className="w-6 text-center text-sm font-medium">{item.quantity}</span>
-                    <button
-                      onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:bg-gray-50 active:scale-95"
-                    >
-                      <Plus className="h-3 w-3" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <button
-                    onClick={() => onRemove(item.id)}
-                    className="text-gray-300 transition-colors hover:text-red-500"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {onUpdateNotes && (
+                    <input
+                      value={item.notes ?? ''}
+                      onChange={(e) => onUpdateNotes(item.id, e.target.value)}
+                      placeholder="Special instructions (e.g. extra pepper, no onions)"
+                      className="mt-2 w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs outline-none transition focus:border-[#0f9b58] focus:bg-white focus:ring-1 focus:ring-[#0f9b58]/20 placeholder:text-gray-400"
+                    />
+                  )}
                 </div>
               ))}
             </div>

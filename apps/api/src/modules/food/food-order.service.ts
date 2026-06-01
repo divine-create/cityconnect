@@ -45,6 +45,14 @@ export class FoodOrderService {
     }
 
     const restaurant = menuItems[0].restaurant;
+
+    if (!restaurant.is_open) {
+      throw new BadRequestException('Restaurant is currently closed');
+    }
+    if (restaurant.paused_until && restaurant.paused_until > new Date()) {
+      throw new BadRequestException('Restaurant is not accepting new orders right now');
+    }
+
     const itemMap = new Map(menuItems.map((m) => [m.id, m]));
 
     let subtotal = new Prisma.Decimal(0);
@@ -150,10 +158,34 @@ export class FoodOrderService {
     if (!order) throw new NotFoundException('Order not found');
     if (order.restaurant_id !== restaurant.id) throw new ForbiddenException('Order does not belong to your restaurant');
 
+    if (order.status === FoodOrderStatus.DELIVERED || order.status === FoodOrderStatus.CANCELLED) {
+      throw new BadRequestException(`Order is already ${order.status.toLowerCase()}`);
+    }
+
+    const isCancelling = dto.status === FoodOrderStatus.CANCELLED;
+
     const updated = await this.prisma.foodOrder.update({
       where: { id: orderId },
-      data: { status: dto.status },
+      data: {
+        status: dto.status,
+        ...(isCancelling && { cancel_reason: dto.reason ?? 'Rejected by restaurant' }),
+      },
     });
+
+    // Refund the customer when a paid order is rejected/cancelled by the restaurant.
+    if (isCancelling) {
+      try {
+        const customerWallet = await this.paymentsService.getWallet(order.customer_id);
+        await this.paymentsService.creditWallet(
+          customerWallet.id,
+          order.total_amount.toNumber(),
+          `Refund for cancelled food order: ${orderId}`,
+          { order_id: orderId, reason: 'order_rejected' },
+        );
+      } catch (err) {
+        this.logger.error(`Refund failed for cancelled food order ${orderId}: ${err}`);
+      }
+    }
 
     return updated;
   }
@@ -175,6 +207,7 @@ export class FoodOrderService {
         customer_id: customerId,
         order_id: dto.order_id,
         rating: dto.rating,
+        delivery_rating: dto.delivery_rating,
         comment: dto.comment,
       },
     });

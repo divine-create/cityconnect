@@ -41,11 +41,16 @@ describe('FoodController (integration)', () => {
     getRestaurantByUserId: jest.fn(),
     updateRestaurant: jest.fn(),
     getRestaurantById: jest.fn(),
+    pauseOrders: jest.fn(),
+    resumeOrders: jest.fn(),
   };
   const mockMenuService = {
     addMenuItem: jest.fn(),
     updateMenuItem: jest.fn(),
     getRestaurantMenu: jest.fn(),
+    getOwnMenu: jest.fn(),
+    deleteMenuItem: jest.fn(),
+    reorderMenu: jest.fn(),
   };
   const mockFoodOrderService = {
     createFoodOrder: jest.fn(),
@@ -99,11 +104,29 @@ describe('FoodController (integration)', () => {
       .expect((res) => {
         expect(res.body).toEqual([{ id: 'rest-1' }]);
       });
-    expect(mockRestaurantService.getDistrictRestaurants).toHaveBeenCalledWith('yaba-lagos', undefined);
+    expect(mockRestaurantService.getDistrictRestaurants).toHaveBeenCalledWith('yaba-lagos', undefined, undefined);
   });
 
   it('GET /api/v1/food/restaurants returns 400 when district_id is missing', async () => {
     await request(app.getHttpServer()).get('/api/v1/food/restaurants').expect(400);
+  });
+
+  it('GET /api/v1/food/restaurants forwards the search term', async () => {
+    mockRestaurantService.getDistrictRestaurants.mockResolvedValue([]);
+    await request(app.getHttpServer())
+      .get('/api/v1/food/restaurants?district_id=yaba-lagos&search=jollof')
+      .expect(200);
+    expect(mockRestaurantService.getDistrictRestaurants).toHaveBeenCalledWith('yaba-lagos', undefined, 'jollof');
+  });
+
+  it('PATCH .../menu/reorder forwards the id order', async () => {
+    mockMenuService.reorderMenu.mockResolvedValue({ count: 2 });
+    await request(app.getHttpServer())
+      .patch('/api/v1/food/restaurants/me/menu/reorder')
+      .set('Authorization', 'Bearer valid-token')
+      .send({ ids: ['a', 'b'] })
+      .expect(200);
+    expect(mockMenuService.reorderMenu).toHaveBeenCalledWith('user-1', ['a', 'b']);
   });
 
   it('GET /api/v1/food/restaurants/:id returns a restaurant (public)', async () => {
@@ -160,5 +183,66 @@ describe('FoodController (integration)', () => {
       .expect((res) => {
         expect(res.body).toEqual([{ id: 'order-1' }]);
       });
+  });
+
+  it('GET /api/v1/food/restaurants/me/menu returns the operator menu', async () => {
+    mockMenuService.getOwnMenu.mockResolvedValue([{ id: 'mi-1', is_available: false }]);
+    await request(app.getHttpServer())
+      .get('/api/v1/food/restaurants/me/menu')
+      .set('Authorization', 'Bearer valid-token')
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toEqual([{ id: 'mi-1', is_available: false }]);
+      });
+    expect(mockMenuService.getOwnMenu).toHaveBeenCalledWith('user-1');
+  });
+
+  it('DELETE /api/v1/food/restaurants/me/menu/:itemId soft-deletes an item', async () => {
+    mockMenuService.deleteMenuItem.mockResolvedValue({ id: 'mi-1' });
+    await request(app.getHttpServer())
+      .delete('/api/v1/food/restaurants/me/menu/mi-1')
+      .set('Authorization', 'Bearer valid-token')
+      .expect(200);
+    expect(mockMenuService.deleteMenuItem).toHaveBeenCalledWith('user-1', 'mi-1');
+  });
+
+  it('POST /api/v1/food/restaurants/me/pause pauses orders', async () => {
+    mockRestaurantService.pauseOrders.mockResolvedValue({ id: 'rest-1', paused_until: new Date().toISOString() });
+    await request(app.getHttpServer())
+      .post('/api/v1/food/restaurants/me/pause')
+      .set('Authorization', 'Bearer valid-token')
+      .send({ minutes: 30 })
+      .expect(201);
+    expect(mockRestaurantService.pauseOrders).toHaveBeenCalledWith('user-1', 30);
+  });
+
+  it('POST /api/v1/food/restaurants/me/pause rejects an out-of-range duration', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/food/restaurants/me/pause')
+      .set('Authorization', 'Bearer valid-token')
+      .send({ minutes: 9999 })
+      .expect(400);
+  });
+
+  it('POST /api/v1/food/restaurants/me/resume resumes orders', async () => {
+    mockRestaurantService.resumeOrders.mockResolvedValue({ id: 'rest-1', paused_until: null });
+    await request(app.getHttpServer())
+      .post('/api/v1/food/restaurants/me/resume')
+      .set('Authorization', 'Bearer valid-token')
+      .expect(201);
+    expect(mockRestaurantService.resumeOrders).toHaveBeenCalledWith('user-1');
+  });
+
+  it('PATCH .../orders/:orderId/status forwards a reject reason', async () => {
+    mockFoodOrderService.updateFoodOrderStatus.mockResolvedValue({ id: 'order-1', status: 'CANCELLED' });
+    await request(app.getHttpServer())
+      .patch('/api/v1/food/restaurants/me/orders/order-1/status')
+      .set('Authorization', 'Bearer valid-token')
+      .send({ status: 'CANCELLED', reason: 'Out of ingredients' })
+      .expect(200);
+    expect(mockFoodOrderService.updateFoodOrderStatus).toHaveBeenCalledWith('user-1', 'order-1', {
+      status: 'CANCELLED',
+      reason: 'Out of ingredients',
+    });
   });
 });

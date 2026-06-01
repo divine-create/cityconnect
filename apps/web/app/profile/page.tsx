@@ -25,15 +25,16 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { authApi, paymentsApi } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
-import { getSavedAddresses, saveAddress, removeAddress } from '@/lib/userPrefs';
+import { getSavedAddresses, saveAddress, removeAddress, type SavedAddress } from '@/lib/userPrefs';
 
 function ProfileContent() {
   const { user: authUser, logout } = useAuth();
   const queryClient = useQueryClient();
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
-  const [addresses, setAddresses] = useState<string[]>([]);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [newAddress, setNewAddress] = useState('');
+  const [newNote, setNewNote] = useState('');
 
   useEffect(() => {
     setAddresses(getSavedAddresses());
@@ -42,8 +43,9 @@ function ProfileContent() {
   const addAddress = () => {
     const trimmed = newAddress.trim();
     if (!trimmed) return;
-    setAddresses(saveAddress(trimmed));
+    setAddresses(saveAddress(trimmed, newNote));
     setNewAddress('');
+    setNewNote('');
     toast.success('Address saved');
   };
 
@@ -251,15 +253,18 @@ function ProfileContent() {
             <ul className="mb-3 space-y-2">
               {addresses.map((addr) => (
                 <li
-                  key={addr}
+                  key={addr.address}
                   className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5"
                 >
-                  <span className="flex min-w-0 items-center gap-2 text-sm text-gray-700">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                    <span className="truncate">{addr}</span>
+                  <span className="flex min-w-0 items-start gap-2 text-sm text-gray-700">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="min-w-0">
+                      <span className="block truncate">{addr.address}</span>
+                      {addr.note && <span className="block truncate text-xs text-gray-400">📝 {addr.note}</span>}
+                    </span>
                   </span>
                   <button
-                    onClick={() => deleteAddress(addr)}
+                    onClick={() => deleteAddress(addr.address)}
                     className="shrink-0 text-gray-400 transition hover:text-red-500"
                     aria-label="Remove address"
                   >
@@ -269,25 +274,36 @@ function ProfileContent() {
               ))}
             </ul>
           )}
-          <div className="flex items-center gap-2">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Input
+                value={newAddress}
+                onChange={(e) => setNewAddress(e.target.value)}
+                placeholder="Add a delivery address"
+                className="h-10 rounded-xl"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') addAddress();
+                }}
+              />
+              <Button
+                size="icon"
+                variant="green"
+                className="h-10 w-10 shrink-0 rounded-xl"
+                onClick={addAddress}
+                aria-label="Save address"
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
             <Input
-              value={newAddress}
-              onChange={(e) => setNewAddress(e.target.value)}
-              placeholder="Add a delivery address"
+              value={newNote}
+              onChange={(e) => setNewNote(e.target.value)}
+              placeholder="Note for the rider (optional) — e.g. Gate code 1234, ring left bell"
               className="h-10 rounded-xl"
               onKeyDown={(e) => {
                 if (e.key === 'Enter') addAddress();
               }}
             />
-            <Button
-              size="icon"
-              variant="green"
-              className="h-10 w-10 shrink-0 rounded-xl"
-              onClick={addAddress}
-              aria-label="Save address"
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
           </div>
         </div>
       </div>

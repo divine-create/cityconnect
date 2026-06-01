@@ -137,9 +137,11 @@ export interface Restaurant {
   cuisine_type: string;
   address: string;
   is_open: boolean;
+  paused_until?: string | null;
   avg_rating?: number;
   prep_time_min?: number;
   district_id: string;
+  created_at?: string;
 }
 
 export interface MenuItem {
@@ -150,6 +152,10 @@ export interface MenuItem {
   category: string;
   isAvailable: boolean;
   is_available?: boolean;
+  is_staff_pick?: boolean;
+  is_popular?: boolean;
+  image_url?: string;
+  sort_order?: number;
 }
 
 export interface PlacedFoodOrder {
@@ -159,6 +165,8 @@ export interface PlacedFoodOrder {
   delivery_fee: string | number;
   delivery_address: string;
   estimated_time: number;
+  notes?: string;
+  cancel_reason?: string;
   created_at: string;
   items: Array<{
     id: string;
@@ -166,15 +174,22 @@ export interface PlacedFoodOrder {
     quantity: number;
     unit_price: string | number;
     subtotal: string | number;
+    notes?: string;
     menu_item?: { name: string };
   }>;
   restaurant?: Restaurant;
 }
 
 export const foodApi = {
-  getRestaurants: (districtId?: string) =>
+  getRestaurants: (opts?: { districtId?: string; search?: string; cuisine?: string }) =>
     apiClient
-      .get<Restaurant[]>('/food/restaurants', { params: { district_id: districtId || process.env.NEXT_PUBLIC_DISTRICT_ID } })
+      .get<Restaurant[]>('/food/restaurants', {
+        params: {
+          district_id: opts?.districtId || process.env.NEXT_PUBLIC_DISTRICT_ID,
+          ...(opts?.search ? { search: opts.search } : {}),
+          ...(opts?.cuisine ? { cuisine_type: opts.cuisine } : {}),
+        },
+      })
       .then((r) => r.data),
   getRestaurant: (id: string) =>
     apiClient.get<Restaurant>(`/food/restaurants/${id}`).then((r) => r.data),
@@ -182,14 +197,16 @@ export const foodApi = {
     apiClient.get<MenuItem[]>(`/food/restaurants/${restaurantId}/menu`).then((r) => r.data),
   placeOrder: (
     restaurantId: string,
-    items: Array<{ menu_item_id: string; quantity: number }>,
+    items: Array<{ menu_item_id: string; quantity: number; notes?: string }>,
     deliveryAddress: string,
+    notes?: string,
   ) =>
     apiClient
       .post<PlacedFoodOrder>('/food/orders', {
         restaurant_id: restaurantId,
         items,
         delivery_address: deliveryAddress,
+        ...(notes ? { notes } : {}),
       })
       .then((r) => r.data),
   getMyOrders: () =>
@@ -199,9 +216,14 @@ export const foodApi = {
       .get<PlacedFoodOrder[]>('/food/orders/my')
       .then((r) => r.data.find((o) => o.id === orderId)),
   // The API's RateRestaurantDto requires order_id in the body as well as the URL.
-  rateOrder: (orderId: string, rating: number, comment?: string) =>
+  rateOrder: (orderId: string, rating: number, deliveryRating?: number, comment?: string) =>
     apiClient
-      .post(`/food/orders/${orderId}/rate`, { order_id: orderId, rating, comment })
+      .post(`/food/orders/${orderId}/rate`, {
+        order_id: orderId,
+        rating,
+        ...(deliveryRating ? { delivery_rating: deliveryRating } : {}),
+        ...(comment ? { comment } : {}),
+      })
       .then((r) => r.data),
 };
 
@@ -214,10 +236,29 @@ export const restaurantApi = {
       .then((r) => r.data),
   updateOrderStatus: (orderId: string, status: string) =>
     apiClient.patch(`/food/restaurants/me/orders/${orderId}/status`, { status }).then((r) => r.data),
-  addMenuItem: (data: { name: string; price: number; category: string; description?: string }) =>
+  rejectOrder: (orderId: string, reason: string) =>
+    apiClient
+      .patch(`/food/restaurants/me/orders/${orderId}/status`, { status: 'CANCELLED', reason })
+      .then((r) => r.data),
+  getMyMenu: () => apiClient.get<MenuItem[]>('/food/restaurants/me/menu').then((r) => r.data),
+  addMenuItem: (data: { name: string; price: number; category: string; description?: string; image_url?: string }) =>
     apiClient.post<MenuItem>('/food/restaurants/me/menu', data).then((r) => r.data),
+  updateMenuItem: (
+    itemId: string,
+    data: Partial<{ name: string; price: number; category: string; description: string; image_url: string; is_available: boolean; is_staff_pick: boolean }>,
+  ) => apiClient.patch<MenuItem>(`/food/restaurants/me/menu/${itemId}`, data).then((r) => r.data),
+  reorderMenu: (ids: string[]) =>
+    apiClient.patch('/food/restaurants/me/menu/reorder', { ids }).then((r) => r.data),
   toggleMenuItem: (itemId: string, is_available: boolean) =>
     apiClient.patch(`/food/restaurants/me/menu/${itemId}`, { is_available }).then((r) => r.data),
+  deleteMenuItem: (itemId: string) =>
+    apiClient.delete(`/food/restaurants/me/menu/${itemId}`).then((r) => r.data),
+  updateRestaurant: (data: Partial<{ is_open: boolean; prep_time_min: number; name: string; address: string; cuisine_type: string }>) =>
+    apiClient.patch<Restaurant>('/food/restaurants/me', data).then((r) => r.data),
+  pauseOrders: (minutes: number) =>
+    apiClient.post<Restaurant>('/food/restaurants/me/pause', { minutes }).then((r) => r.data),
+  resumeOrders: () =>
+    apiClient.post<Restaurant>('/food/restaurants/me/resume').then((r) => r.data),
   registerRestaurant: (data: {
     name: string;
     cuisine_type: string;
@@ -283,6 +324,8 @@ export const healthApi = {
     apiClient.post<Appointment>('/health/appointments', { slotId, notes }).then((r) => r.data),
   getMyAppointments: () =>
     apiClient.get<Appointment[]>('/health/appointments/my').then((r) => r.data),
+  registerClinic: (data: { name: string; type?: string; address: string; district_id: string }) =>
+    apiClient.post<Clinic>('/health/clinics', data).then((r) => r.data),
 };
 
 // ─── Commerce ─────────────────────────────────────────────────────────────────
@@ -368,6 +411,8 @@ export const merchantApi = {
     apiClient.patch(`/commerce/merchants/me/products/${productId}`, { in_stock }).then((r) => r.data),
   getMyMerchant: () =>
     apiClient.get<Merchant>('/commerce/merchants/me').then((r) => r.data),
+  registerMerchant: (data: { name: string; category: string; address: string; district_id: string }) =>
+    apiClient.post<Merchant>('/commerce/merchants', data).then((r) => r.data),
 };
 
 // ─── Housing ──────────────────────────────────────────────────────────────────
@@ -443,6 +488,8 @@ export const housingApi = {
     apiClient
       .post<EnquiryMessage>(`/housing/enquiries/${enquiryId}/messages`, { body })
       .then((r) => r.data),
+  registerLandlord: (data: { business_name?: string }) =>
+    apiClient.post('/housing/landlords', data).then((r) => r.data),
 };
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -515,6 +562,8 @@ export const eventsApi = {
     apiClient.post(`/events/${eventId}/publish`).then((r) => r.data),
   getEventAttendees: (eventId: string) =>
     apiClient.get<Ticket[]>(`/events/${eventId}/attendees`).then((r) => r.data),
+  registerOrganiser: (data: { name: string; bio?: string }) =>
+    apiClient.post('/events/organisers', data).then((r) => r.data),
 };
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
@@ -620,4 +669,6 @@ export const deliveryApi = {
   getMyJobs: () => apiClient.get<DeliveryJob[]>('/delivery/jobs/mine').then((r) => r.data),
   getCustomerJobs: () => apiClient.get<DeliveryJob[]>('/delivery/jobs/customer').then((r) => r.data),
   getJobById: (jobId: string) => apiClient.get<DeliveryJob>(`/delivery/jobs/${jobId}`).then((r) => r.data),
+  registerRider: (data: { name: string; phone: string; vehicle_type?: string; district_id: string }) =>
+    apiClient.post('/delivery/riders/register', data).then((r) => r.data),
 };

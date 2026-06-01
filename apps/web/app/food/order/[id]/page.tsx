@@ -88,11 +88,32 @@ function StatusTimeline({ status }: { status: string }) {
   );
 }
 
+function StarRow({ value, onChange, size = 'h-8 w-8' }: { value: number; onChange: (n: number) => void; size?: string }) {
+  const [hover, setHover] = useState(0);
+  return (
+    <div className="flex gap-1.5">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onChange(n)}
+          onMouseEnter={() => setHover(n)}
+          onMouseLeave={() => setHover(0)}
+          className="transition active:scale-90"
+          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+        >
+          <Star className={`${size} ${(hover || value) >= n ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function RatingCard({ orderId }: { orderId: string }) {
   const queryClient = useQueryClient();
   const [rated, setRated] = useState(false);
-  const [hover, setHover] = useState(0);
   const [stars, setStars] = useState(0);
+  const [deliveryStars, setDeliveryStars] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -110,12 +131,12 @@ function RatingCard({ orderId }: { orderId: string }) {
 
   const submit = async () => {
     if (stars < 1) {
-      toast.error('Please pick a star rating');
+      toast.error('Please rate the food');
       return;
     }
     setSubmitting(true);
     try {
-      await foodApi.rateOrder(orderId, stars, comment.trim() || undefined);
+      await foodApi.rateOrder(orderId, stars, deliveryStars || undefined, comment.trim() || undefined);
       markOrderRated(orderId);
       setRated(true);
       toast.success('Rating submitted — thank you!');
@@ -134,24 +155,13 @@ function RatingCard({ orderId }: { orderId: string }) {
     <div className="rounded-2xl border bg-white p-5 shadow-sm">
       <p className="mb-1 font-semibold text-[#1a1a2e]">How was your order?</p>
       <p className="mb-3 text-sm text-gray-500">Your rating helps other residents.</p>
-      <div className="mb-3 flex gap-1.5">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => setStars(n)}
-            onMouseEnter={() => setHover(n)}
-            onMouseLeave={() => setHover(0)}
-            className="transition active:scale-90"
-            aria-label={`${n} star${n > 1 ? 's' : ''}`}
-          >
-            <Star
-              className={`h-8 w-8 ${
-                (hover || stars) >= n ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
-              }`}
-            />
-          </button>
-        ))}
+      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">Food quality</p>
+      <div className="mb-3">
+        <StarRow value={stars} onChange={setStars} />
+      </div>
+      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">Delivery experience (optional)</p>
+      <div className="mb-3">
+        <StarRow value={deliveryStars} onChange={setDeliveryStars} size="h-7 w-7" />
       </div>
       <textarea
         className="mb-3 w-full resize-none rounded-xl border border-gray-200 p-3 text-sm outline-none transition focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"
@@ -265,19 +275,32 @@ function OrderTrackingContent() {
 
       {/* Items + totals */}
       <div className="rounded-2xl border bg-white p-5 shadow-sm">
-        <h2 className="mb-3 font-semibold text-[#1a1a2e]">Order summary</h2>
+        <h2 className="mb-3 font-semibold text-[#1a1a2e]">Receipt</h2>
         <div className="space-y-2.5">
           {order.items.map((item) => (
-            <div key={item.id} className="flex items-center justify-between text-sm">
-              <span className="text-gray-700">
-                <span className="font-medium text-[#1a1a2e]">{item.quantity}×</span>{' '}
-                {item.menu_item?.name ?? 'Item'}
-              </span>
-              <span className="text-gray-500">{formatCurrency(Number(item.subtotal))}</span>
+            <div key={item.id} className="text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-700">
+                  <span className="font-medium text-[#1a1a2e]">{item.quantity}×</span>{' '}
+                  {item.menu_item?.name ?? 'Item'}
+                  <span className="text-gray-400"> @ {formatCurrency(Number(item.unit_price))}</span>
+                </span>
+                <span className="text-gray-500">{formatCurrency(Number(item.subtotal))}</span>
+              </div>
+              {item.notes && <p className="text-xs italic text-gray-400">↳ {item.notes}</p>}
             </div>
           ))}
         </div>
         <div className="mt-4 space-y-1.5 border-t pt-3 text-sm">
+          {(() => {
+            const itemsTotal = order.items.reduce((s, i) => s + Number(i.subtotal), 0);
+            return (
+              <div className="flex justify-between text-gray-500">
+                <span>Subtotal</span>
+                <span>{formatCurrency(itemsTotal)}</span>
+              </div>
+            );
+          })()}
           {Number(order.delivery_fee) > 0 && (
             <div className="flex justify-between text-gray-500">
               <span>Delivery fee</span>
@@ -285,10 +308,13 @@ function OrderTrackingContent() {
             </div>
           )}
           <div className="flex justify-between font-bold text-[#1a1a2e]">
-            <span>Total</span>
+            <span>Total paid</span>
             <span className="text-[#0f9b58]">{formatCurrency(Number(order.total_amount))}</span>
           </div>
         </div>
+        {order.notes && (
+          <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">📝 {order.notes}</p>
+        )}
       </div>
 
       {order.status === 'OUT_FOR_DELIVERY' && (

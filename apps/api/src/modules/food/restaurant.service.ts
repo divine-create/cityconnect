@@ -100,14 +100,52 @@ export class RestaurantService {
     return updated;
   }
 
-  async getDistrictRestaurants(districtId: string, cuisine_type?: string): Promise<Restaurant[]> {
+  async getDistrictRestaurants(
+    districtId: string,
+    cuisine_type?: string,
+    search?: string,
+  ): Promise<Restaurant[]> {
+    const term = search?.trim();
     return this.prisma.restaurant.findMany({
       where: {
         district_id: districtId,
         is_active: true,
         ...(cuisine_type ? { cuisine_type } : {}),
+        // Match restaurant name, cuisine, or a dish name on the menu.
+        ...(term
+          ? {
+              OR: [
+                { name: { contains: term, mode: 'insensitive' } },
+                { cuisine_type: { contains: term, mode: 'insensitive' } },
+                {
+                  menu_items: {
+                    some: { name: { contains: term, mode: 'insensitive' }, is_active: true },
+                  },
+                },
+              ],
+            }
+          : {}),
       },
       orderBy: [{ is_open: 'desc' }, { avg_rating: 'desc' }],
+    });
+  }
+
+  // Pause new orders for a number of minutes (auto-resume timer).
+  async pauseOrders(userId: string, minutes: number): Promise<Restaurant> {
+    const restaurant = await this.getRestaurantByUserId(userId);
+    const pausedUntil = new Date(Date.now() + minutes * 60_000);
+    return this.prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: { paused_until: pausedUntil },
+    });
+  }
+
+  // Resume accepting orders immediately.
+  async resumeOrders(userId: string): Promise<Restaurant> {
+    const restaurant = await this.getRestaurantByUserId(userId);
+    return this.prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: { paused_until: null },
     });
   }
 }
