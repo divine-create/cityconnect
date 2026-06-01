@@ -537,10 +537,47 @@ export interface VerifyPaymentResponse {
   message?: string;
 }
 
+// Raw API shapes (snake_case; Decimal serialises as string).
+interface RawWallet {
+  id: string;
+  user_id: string;
+  balance: string | number;
+}
+interface RawTransaction {
+  id: string;
+  type: string;
+  amount: string | number;
+  description: string;
+  created_at: string;
+}
+interface TransactionsResponse {
+  data: RawTransaction[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export const paymentsApi = {
-  getWallet: () => apiClient.get<Wallet>('/payments/wallet').then((r) => r.data),
-  getTransactions: () =>
-    apiClient.get<Transaction[]>('/payments/transactions').then((r) => r.data),
+  getWallet: (): Promise<Wallet> =>
+    apiClient.get<RawWallet>('/payments/wallet').then((r) => ({
+      id: r.data.id,
+      balance: Number(r.data.balance),
+      userId: r.data.user_id,
+    })),
+  getTransactions: (): Promise<Transaction[]> =>
+    apiClient
+      .get<TransactionsResponse | RawTransaction[]>('/payments/transactions')
+      .then((r) => {
+        // Tolerate both the paginated envelope and a bare array.
+        const raw = Array.isArray(r.data) ? r.data : r.data?.data ?? [];
+        return raw.map((t) => ({
+          id: t.id,
+          type: t.type,
+          amount: Number(t.amount),
+          description: t.description,
+          createdAt: t.created_at,
+        }));
+      }),
   fundWallet: (amount: number, callbackUrl: string) =>
     apiClient.post<FundWalletResponse>('/payments/fund', { amount, callbackUrl }).then((r) => r.data),
   verifyPayment: (reference: string) =>
