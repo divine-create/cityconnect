@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { EventBus } from '../../platform/event-bus';
+import { DispatchBus } from '../../platform/dispatch-bus';
+import { PaymentsService } from '../../core/payments/payments.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobStatusDto } from './dto/update-job-status.dto';
 
@@ -23,6 +25,8 @@ export class JobService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventBus: EventBus,
+    private readonly dispatchBus: DispatchBus,
+    private readonly paymentsService: PaymentsService,
   ) {}
 
   async createJob(dto: CreateJobDto): Promise<any> {
@@ -105,6 +109,30 @@ export class JobService {
     });
 
     if (dto.status === 'DELIVERED') {
+      // Pay the rider
+      try {
+        const riderWallet = await this.paymentsService.getWallet(rider.user_id);
+        await this.paymentsService.creditWallet(
+          riderWallet.id,
+          updated.fee.toNumber(),
+          `Delivery payout: ${jobId}`,
+          { job_id: jobId },
+        );
+      } catch (err) {
+        this.logger.error(`Rider credit failed for job ${jobId}: ${err}`);
+      }
+
+      // Notify source vertical that delivery is complete
+      if (updated.source_module && updated.source_order_id) {
+        await this.dispatchBus.emit({
+          type: 'DELIVERY_JOB_COMPLETED',
+          source_module: updated.source_module,
+          source_order_id: updated.source_order_id,
+          rider_user_id: rider.user_id,
+          delivery_fee: updated.fee.toNumber(),
+        });
+      }
+
       await this.eventBus.emit({
         type: 'AREA_DELIVERY_ACTIVE',
         district_id: rider.district_id,

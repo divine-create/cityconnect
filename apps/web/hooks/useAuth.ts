@@ -17,6 +17,7 @@ interface UseAuthReturn {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (phone: string, otp: string) => Promise<VerifyOtpResponse>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -53,6 +54,25 @@ export function useAuth(): UseAuthReturn {
     }
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken: string): Promise<void> => {
+    setIsLoading(true);
+    try {
+      const data = await authApi.googleLogin(idToken);
+      saveToken(data.access_token);
+      saveRefreshToken(data.refresh_token);
+      const u: User = {
+        id: data.user.id,
+        phone: data.user.phone,
+        role: 'RESIDENT',
+        name: data.user.name ?? undefined,
+      };
+      setUser(u);
+      localStorage.setItem('cc_user', JSON.stringify(u));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     localStorage.removeItem('cc_user');
@@ -65,6 +85,7 @@ export function useAuth(): UseAuthReturn {
     isLoading,
     isAuthenticated: !!user || isAuthenticated(),
     login,
+    loginWithGoogle,
     logout,
   };
 }

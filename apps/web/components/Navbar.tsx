@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import {
   Menu,
-  X,
   Wallet,
   User,
   LogOut,
@@ -45,11 +44,11 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-[#1a1a2e] text-white shadow-sm">
+    <header className="sticky top-0 z-50 w-full border-b border-white/5 bg-[#1a1a2e]/95 text-white shadow-sm backdrop-blur supports-[backdrop-filter]:bg-[#1a1a2e]/80">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f9b58]">
+        <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-90">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0f9b58] shadow-sm shadow-[#0f9b58]/30">
             <span className="text-sm font-black text-white">CC</span>
           </div>
           <span className="text-lg font-bold tracking-tight">CityConnect</span>
@@ -62,8 +61,10 @@ export function Navbar() {
               key={href}
               href={href}
               className={cn(
-                'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10',
-                pathname === href ? 'bg-white/20 text-white' : 'text-white/70',
+                'rounded-xl px-3.5 py-2 text-sm font-medium transition-all',
+                pathname === href
+                  ? 'bg-white/10 text-white shadow-sm'
+                  : 'text-white/60 hover:bg-white/5 hover:text-white',
               )}
             >
               {label}
@@ -87,21 +88,33 @@ export function Navbar() {
               </Link>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-full focus:outline-none focus:ring-2 focus:ring-white/50">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="bg-[#0f9b58] text-xs text-white">
+                  <button className="flex items-center gap-2 rounded-full ring-offset-[#1a1a2e] transition focus:outline-none focus:ring-2 focus:ring-[#0f9b58] focus:ring-offset-2">
+                    <Avatar className="h-9 w-9 ring-2 ring-white/10">
+                      <AvatarFallback className="bg-[#0f9b58] text-xs font-semibold text-white">
                         {user?.phone?.slice(-2) ?? 'U'}
                       </AvatarFallback>
                     </Avatar>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuLabel>{user?.phone ?? 'My Account'}</DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-52 rounded-xl">
+                  <DropdownMenuLabel className="truncate">{user?.phone ?? 'My Account'}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">
+                      <User className="mr-2 h-4 w-4" />
+                      Profile
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/wallet">
                       <Wallet className="mr-2 h-4 w-4" />
                       Wallet
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/orders">
+                      <ShoppingBag className="mr-2 h-4 w-4" />
+                      My Orders
                     </Link>
                   </DropdownMenuItem>
                   {user?.role === 'MERCHANT' && (
@@ -156,9 +169,9 @@ export function Navbar() {
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 bg-[#1a1a2e] text-white">
+            <SheetContent side="left" className="w-72 border-white/10 bg-[#1a1a2e] text-white">
               <div className="mb-6 flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f9b58]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0f9b58] shadow-sm shadow-[#0f9b58]/30">
                   <span className="text-sm font-black text-white">CC</span>
                 </div>
                 <span className="text-lg font-bold">CityConnect</span>
@@ -170,8 +183,10 @@ export function Navbar() {
                     href={href}
                     onClick={() => setMobileOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-white/10',
-                      pathname === href ? 'bg-white/20' : 'text-white/70',
+                      'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
+                      pathname === href
+                        ? 'bg-white/10 text-white shadow-sm'
+                        : 'text-white/60 hover:bg-white/5 hover:text-white',
                     )}
                   >
                     <Icon className="h-4 w-4" />
@@ -179,14 +194,33 @@ export function Navbar() {
                   </Link>
                 ))}
                 {isAuthenticated && (
-                  <Link
-                    href="/wallet"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/10"
-                  >
-                    <Wallet className="h-4 w-4" />
-                    Wallet
-                  </Link>
+                  <>
+                    <div className="my-2 h-px bg-white/10" />
+                    <Link
+                      href="/profile"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/60 transition-all hover:bg-white/5 hover:text-white"
+                    >
+                      <User className="h-4 w-4" />
+                      Profile
+                    </Link>
+                    <Link
+                      href="/wallet"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/60 transition-all hover:bg-white/5 hover:text-white"
+                    >
+                      <Wallet className="h-4 w-4" />
+                      Wallet
+                    </Link>
+                    <Link
+                      href="/orders"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/60 transition-all hover:bg-white/5 hover:text-white"
+                    >
+                      <ShoppingBag className="h-4 w-4" />
+                      My Orders
+                    </Link>
+                  </>
                 )}
               </nav>
               {!isAuthenticated && (

@@ -20,8 +20,8 @@ export function SkeletonCard() {
 
 export function SkeletonRestaurantCard() {
   return (
-    <Card>
-      <Skeleton className="h-40 w-full rounded-t-lg rounded-b-none" />
+    <Card className="overflow-hidden">
+      <Skeleton className="h-44 w-full rounded-none" />
       <CardContent className="space-y-2 p-4">
         <Skeleton className="h-5 w-3/4" />
         <Skeleton className="h-4 w-1/2" />

@@ -8,8 +8,11 @@ import {
 import { Order, OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { PaymentsService } from '../../core/payments/payments.service';
+import { DispatchBus } from '../../platform/dispatch-bus';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+
+const DELIVERY_FEE = 500;
 
 @Injectable()
 export class OrderService {
@@ -18,6 +21,7 @@ export class OrderService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly paymentsService: PaymentsService,
+    private readonly dispatchBus: DispatchBus,
   ) {}
 
   async createOrder(buyerId: string, dto: CreateOrderDto): Promise<Order & { items: any[] }> {
@@ -111,7 +115,54 @@ export class OrderService {
       throw err;
     }
 
+    // Fetch customer phone and merchant location for the delivery job
+    const [customer, merchant] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: buyerId }, select: { phone: true } }),
+      this.prisma.merchant.findUnique({ where: { id: dto.merchant_id } }),
+    ]);
+
+    if (merchant) {
+      await this.dispatchBus.emit({
+        type: 'COMMERCE_ORDER_PLACED',
+        order_id: order.id,
+        merchant_id: merchant.id,
+        merchant_name: merchant.name,
+        merchant_address: merchant.address,
+        pickup_lat: merchant.lat ?? 0,
+        pickup_lng: merchant.lng ?? 0,
+        dropoff_address: dto.delivery_address ?? 'To be confirmed by customer',
+        customer_id: buyerId,
+        customer_phone: customer?.phone ?? '',
+        delivery_fee: DELIVERY_FEE,
+      });
+    }
+
     return order;
+  }
+
+  async markOrderDeliveredAndPayMerchant(orderId: string): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order || order.status === OrderStatus.DELIVERED) return;
+
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: { status: OrderStatus.DELIVERED },
+    });
+
+    const merchant = await this.prisma.merchant.findUnique({ where: { id: order.merchant_id } });
+    if (!merchant) return;
+
+    try {
+      const merchantWallet = await this.paymentsService.getWallet(merchant.user_id);
+      await this.paymentsService.creditWallet(
+        merchantWallet.id,
+        order.total_amount.toNumber(),
+        `Commerce order payout: ${orderId}`,
+        { order_id: orderId },
+      );
+    } catch (err) {
+      this.logger.error(`Merchant credit failed for commerce order ${orderId}: ${err}`);
+    }
   }
 
   async updateOrderStatus(

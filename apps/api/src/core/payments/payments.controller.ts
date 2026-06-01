@@ -44,6 +44,15 @@ export class PaymentsController {
 
   @Post('fund')
   async fundWallet(@CurrentUser() user: User, @Body() dto: FundWalletDto) {
+    if (process.env.NODE_ENV === 'development') {
+      const wallet = await this.paymentsService.getWallet(user.id);
+      const tx = await this.paymentsService.creditWallet(
+        wallet.id,
+        dto.amount,
+        'Mock Instant Wallet Top Up (Dev Mode)',
+      );
+      return { status: 'success', transaction: tx, message: 'Wallet credited instantly (Dev Mode)' };
+    }
     return this.paymentsService.initiateFunding(user.id, dto.amount);
   }
 

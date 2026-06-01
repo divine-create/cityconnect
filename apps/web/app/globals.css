@@ -4,26 +4,26 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 0 0% 99%;
+    --foreground: 224 40% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 224 40% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 224 40% 10%;
     --primary: 231 100% 15%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 224 40% 10%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 224 40% 10%;
     --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 231 100% 15%;
-    --radius: 0.5rem;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 150 80% 30%;
+    --radius: 0.75rem;
   }
 
   .dark {
@@ -53,7 +53,37 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: rgba(15, 155, 88, 0.15);
+    color: #0f9b58;
+  }
+}
+
+@layer utilities {
+  .card-lift {
+    @apply transition-all duration-200 hover:-translate-y-1 hover:shadow-xl;
+  }
+  .gradient-food {
+    background: linear-gradient(135deg, #fff1ec 0%, #ffe0cc 60%, #ffd0b0 100%);
+  }
+  .gradient-shops {
+    background: linear-gradient(135deg, #f3eeff 0%, #e4d4ff 60%, #d4bcff 100%);
+  }
+  .gradient-housing {
+    background: linear-gradient(135deg, #eef3ff 0%, #d4e4ff 60%, #bcd4ff 100%);
+  }
+  .gradient-events {
+    background: linear-gradient(135deg, #fffbf0 0%, #fef0c0 60%, #fde490 100%);
+  }
+  .gradient-health {
+    background: linear-gradient(135deg, #edfff6 0%, #c8f5e4 60%, #a4ead0 100%);
   }
 }

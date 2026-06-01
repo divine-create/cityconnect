@@ -54,9 +54,9 @@ export function OtpInput({ value, onChange, length = 6, disabled = false }: OtpI
           onPaste={handlePaste}
           disabled={disabled}
           className={cn(
-            'h-12 w-12 rounded-lg border-2 text-center text-xl font-bold transition-colors',
-            'border-input bg-background focus:border-[#0f9b58] focus:outline-none focus:ring-2 focus:ring-[#0f9b58]/20',
-            digits[i] ? 'border-[#0f9b58] bg-green-50' : '',
+            'h-12 w-12 rounded-xl border-2 text-center text-xl font-bold text-[#1a1a2e] shadow-sm transition-all',
+            'border-gray-200 bg-white focus:border-[#0f9b58] focus:outline-none focus:ring-2 focus:ring-[#0f9b58]/10',
+            digits[i] ? 'border-[#0f9b58] bg-[#0f9b58]/5' : '',
             disabled ? 'cursor-not-allowed opacity-50' : '',
           )}
         />

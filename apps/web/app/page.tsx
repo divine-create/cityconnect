@@ -2,92 +2,116 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Search, ArrowRight, Utensils, Heart, ShoppingBag, Building, Ticket, Wallet, RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Search, ArrowRight, Zap, Shield, Clock } from 'lucide-react';
 import { FeedEventCard } from '@/components/FeedEventCard';
 import { SkeletonCard } from '@/components/SkeletonCard';
 import { useFeed } from '@/hooks/useFeed';
 
-const QUICK_ACCESS = [
-  { href: '/food', icon: '🍔', label: 'Food', desc: 'Order from restaurants', color: 'from-orange-50 to-red-50' },
-  { href: '/health', icon: '🏥', label: 'Health', desc: 'Book appointments', color: 'from-blue-50 to-cyan-50' },
-  { href: '/shops', icon: '🛒', label: 'Shops', desc: 'Browse local stores', color: 'from-purple-50 to-violet-50' },
-  { href: '/housing', icon: '🏠', label: 'Housing', desc: 'Find your space', color: 'from-indigo-50 to-blue-50' },
-  { href: '/events', icon: '🎟️', label: 'Events', desc: 'Discover what\'s on', color: 'from-yellow-50 to-orange-50' },
-  { href: '/wallet', icon: '👛', label: 'Wallet', desc: 'Manage payments', color: 'from-green-50 to-emerald-50' },
+const VERTICALS = [
+  { href: '/food', icon: '🍔', label: 'CitiEats', desc: 'Order from restaurants', bg: 'from-orange-50 to-red-50', text: 'text-orange-600' },
+  { href: '/health', icon: '🏥', label: 'CitiHealth', desc: 'Book appointments', bg: 'from-blue-50 to-cyan-50', text: 'text-blue-600' },
+  { href: '/shops', icon: '🛒', label: 'CitiMarket', desc: 'Shop local stores', bg: 'from-purple-50 to-violet-50', text: 'text-purple-600' },
+  { href: '/housing', icon: '🏠', label: 'CitiHomes', desc: 'Find your space', bg: 'from-indigo-50 to-blue-50', text: 'text-indigo-600' },
+  { href: '/events', icon: '🎟️', label: 'CitiLive', desc: 'Discover events', bg: 'from-amber-50 to-orange-50', text: 'text-amber-600' },
+  { href: '/wallet', icon: '💳', label: 'CitiPay', desc: 'Manage payments', bg: 'from-green-50 to-emerald-50', text: 'text-green-600' },
+];
+
+const FEATURES = [
+  { icon: Zap, label: 'Instant settlement', desc: 'Merchants get paid same day' },
+  { icon: Shield, label: 'Escrow protection', desc: 'Funds held until you confirm' },
+  { icon: Clock, label: 'Real-time tracking', desc: 'Follow every order live' },
 ];
 
 export default function HomePage() {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState('');
   const districtId = process.env.NEXT_PUBLIC_DISTRICT_ID;
-  const { events, isLoading, refetch } = useFeed(districtId);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    // MVP: search is decorative — future: route to /search?q=...
-  };
+  const { events, isLoading } = useFeed(districtId);
 
   return (
-    <div>
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-brand-navy to-brand-dark px-4 py-20 text-white">
-        <div className="container mx-auto max-w-3xl text-center">
-          <h1 className="mb-4 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
-            Everything in Yaba,{' '}
-            <span className="text-[#0f9b58]">one app</span>
+    <div className="min-h-screen">
+      {/* ── Hero ─────────────────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden bg-[#1a1a2e] px-4 pb-24 pt-20">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#0f9b58]/10 blur-3xl" />
+          <div className="absolute -bottom-16 -right-16 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
+        </div>
+
+        <div className="relative container mx-auto max-w-3xl text-center">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm text-white/70 backdrop-blur-sm">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#0f9b58]" />
+            Live in Yaba · Expanding soon
+          </div>
+
+          <h1 className="mb-5 text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl text-balance">
+            Your city,{' '}
+            <span className="bg-gradient-to-r from-[#0f9b58] to-emerald-400 bg-clip-text text-transparent">
+              one app
+            </span>
           </h1>
-          <p className="mb-8 text-lg text-white/70 sm:text-xl">
-            Order food, book doctors, find homes, discover events — all in one place
+
+          <p className="mb-10 text-lg leading-relaxed text-white/60 sm:text-xl">
+            Order food, book doctors, find homes, buy event tickets — and pay for everything
+            with one wallet. No app switching.
           </p>
 
-          <form onSubmit={handleSearch} className="mx-auto mb-6 flex max-w-xl gap-2">
+          <form onSubmit={(e) => e.preventDefault()} className="mx-auto mb-8 flex max-w-xl gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="h-14 pl-10 text-base text-foreground"
-                placeholder="Search food, doctors, stores, events..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                className="h-14 w-full rounded-2xl border border-white/10 bg-white pl-11 pr-4 text-sm text-gray-900 shadow-lg outline-none transition placeholder:text-gray-400 focus:ring-2 focus:ring-[#0f9b58]/30"
+                placeholder="Search food, doctors, homes, events..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <Button type="submit" size="xl" variant="green">
+            <button type="submit" className="h-14 rounded-2xl bg-[#0f9b58] px-6 text-sm font-semibold text-white shadow-lg shadow-[#0f9b58]/30 transition hover:bg-[#0e8a4f] active:scale-95">
               Search
-            </Button>
+            </button>
           </form>
 
-          <div className="flex justify-center gap-3">
-            <Link href="/auth">
-              <Button size="lg" variant="green">
-                Get Started
-              </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link href="/auth" className="inline-flex items-center gap-2 rounded-2xl bg-[#0f9b58] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#0f9b58]/30 transition hover:bg-[#0e8a4f] active:scale-95">
+              Get Started
+              <ArrowRight className="h-4 w-4" />
             </Link>
-            <a href="#explore">
-              <Button size="lg" variant="outline" className="border-white/30 text-white hover:bg-white/10">
-                Explore
-                <ArrowRight className="ml-1.5 h-4 w-4" />
-              </Button>
-            </a>
+            <Link href="/food" className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95">
+              Browse food
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Stats bar */}
-      <div className="border-y bg-white py-3 text-center text-sm text-muted-foreground">
-        50+ merchants · 20+ restaurants · 10+ clinics · <span className="font-semibold text-[#0f9b58]">Live in Yaba</span>
+      {/* ── Stats strip ──────────────────────────────────────────────────────── */}
+      <div className="border-b bg-white">
+        <div className="container mx-auto grid max-w-3xl grid-cols-3 divide-x">
+          {[
+            { value: '50+', label: 'Merchants' },
+            { value: '₦0', label: 'Sign-up fee' },
+            { value: 'T+0', label: 'Settlement' },
+          ].map((s) => (
+            <div key={s.label} className="py-4 text-center">
+              <p className="text-xl font-bold text-[#1a1a2e]">{s.value}</p>
+              <p className="text-xs text-gray-500">{s.label}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Quick access */}
-      <section id="explore" className="bg-background px-4 py-12">
-        <div className="container mx-auto">
-          <h2 className="mb-6 text-2xl font-bold text-[#1a1a2e]">Explore CityConnect</h2>
+      {/* ── Verticals ────────────────────────────────────────────────────────── */}
+      <section className="bg-gray-50 px-4 py-16">
+        <div className="container mx-auto max-w-5xl">
+          <div className="mb-10 text-center">
+            <h2 className="text-2xl font-bold text-[#1a1a2e] sm:text-3xl">Everything you need, one place</h2>
+            <p className="mt-2 text-gray-500">Six verticals, one wallet, one identity</p>
+          </div>
+
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {QUICK_ACCESS.map(({ href, icon, label, desc, color }) => (
-              <Link key={href} href={href}>
-                <div className={`flex h-full flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${color} border p-5 text-center transition-shadow hover:shadow-md`}>
-                  <span className="mb-2 text-4xl">{icon}</span>
-                  <p className="font-semibold text-[#1a1a2e]">{label}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>
+            {VERTICALS.map(({ href, icon, label, desc, bg, text }) => (
+              <Link key={href} href={href} className="group">
+                <div className={`flex flex-col items-center rounded-2xl bg-gradient-to-b ${bg} border border-transparent p-5 text-center transition-all duration-200 group-hover:-translate-y-1 group-hover:border-gray-200 group-hover:shadow-lg`}>
+                  <span className="mb-3 text-4xl transition-transform duration-200 group-hover:scale-110">{icon}</span>
+                  <p className={`text-sm font-semibold ${text}`}>{label}</p>
+                  <p className="mt-0.5 text-xs text-gray-500">{desc}</p>
                 </div>
               </Link>
             ))}
@@ -95,21 +119,42 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* City feed */}
-      <section className="bg-muted/30 px-4 py-12">
-        <div className="container mx-auto">
-          <div className="mb-6 flex items-center justify-between">
+      {/* ── Why ──────────────────────────────────────────────────────────────── */}
+      <section className="bg-white px-4 py-16">
+        <div className="container mx-auto max-w-4xl">
+          <div className="mb-10 text-center">
+            <h2 className="text-2xl font-bold text-[#1a1a2e] sm:text-3xl">Built different</h2>
+            <p className="mt-2 text-gray-500">Infrastructure for how African cities actually work</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, label, desc }) => (
+              <div key={label} className="rounded-2xl border bg-gray-50 p-6">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f9b58]/10">
+                  <Icon className="h-5 w-5 text-[#0f9b58]" />
+                </div>
+                <p className="mb-1 font-semibold text-gray-900">{label}</p>
+                <p className="text-sm text-gray-500">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Live feed ────────────────────────────────────────────────────────── */}
+      <section className="bg-gray-50 px-4 py-16">
+        <div className="container mx-auto max-w-5xl">
+          <div className="mb-8 flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold text-[#1a1a2e]">What&apos;s happening in Yaba</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#0f9b58]" />
-                Live · Updates every 30s
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-500">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#0f9b58]" />
+                Live · Updates automatically
               </p>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => refetch()} className="gap-1.5">
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </Button>
+            <Link href="/feed" className="hidden items-center gap-1 text-sm font-medium text-[#0f9b58] hover:underline sm:flex">
+              View all
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
           {isLoading ? (
@@ -117,27 +162,28 @@ export default function HomePage() {
               {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
           ) : events.length === 0 ? (
-            <div className="rounded-lg border bg-white py-12 text-center">
-              <p className="text-muted-foreground">No events yet. Check back soon!</p>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed bg-white py-20 text-center">
+              <div className="mb-3 text-5xl">📡</div>
+              <p className="font-medium text-gray-900">No activity yet</p>
+              <p className="mt-1 text-sm text-gray-500">Once merchants list and orders flow, live updates appear here</p>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {events.slice(0, 9).map((event) => (
-                <FeedEventCard key={event.id} event={event} />
-              ))}
+              {events.slice(0, 6).map((event) => <FeedEventCard key={event.id} event={event} />)}
             </div>
           )}
+        </div>
+      </section>
 
-          {events.length > 9 && (
-            <div className="mt-6 text-center">
-              <Link href="/feed">
-                <Button variant="outline">
-                  View all updates
-                  <ArrowRight className="ml-1.5 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          )}
+      {/* ── CTA ──────────────────────────────────────────────────────────────── */}
+      <section className="bg-[#1a1a2e] px-4 py-20 text-center">
+        <div className="container mx-auto max-w-xl">
+          <h2 className="mb-4 text-3xl font-bold text-white">Ready to connect your city?</h2>
+          <p className="mb-8 text-gray-400">Sign up free and start ordering, booking, and discovering in minutes.</p>
+          <Link href="/auth" className="inline-flex items-center gap-2 rounded-2xl bg-[#0f9b58] px-8 py-4 text-base font-semibold text-white shadow-lg shadow-[#0f9b58]/30 transition hover:bg-[#0e8a4f] active:scale-95">
+            Get started — it&apos;s free
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
     </div>

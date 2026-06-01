@@ -1,14 +1,21 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { User } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public } from './auth.decorator';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('google')
+  @Public()
+  googleLogin(@Body() dto: GoogleLoginDto) {
+    return this.authService.googleLogin(dto);
+  }
 
   @Post('send-otp')
   @Public()
@@ -36,5 +43,10 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: User) {
     return this.authService.getMe(user.id);
+  }
+
+  @Patch('me')
+  updateMe(@CurrentUser() user: User, @Body() body: { name?: string }) {
+    return this.authService.updateMe(user.id, body);
   }
 }

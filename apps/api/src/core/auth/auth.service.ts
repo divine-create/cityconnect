@@ -6,6 +6,8 @@ import { Redis } from 'ioredis';
 import { PrismaService } from './prisma.service';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { JwtPayload } from './strategies/jwt.strategy';
+import { GoogleLoginDto } from './dto/google-login.dto';
+import { OAuth2Client, TokenPayload } from 'google-auth-library';
 
 const REFRESH_KEY = (userId: string) => `refresh:${userId}`;
 const OTP_TTL_SECONDS = 600;
@@ -14,6 +16,7 @@ const OTP_TTL_SECONDS = 600;
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly redis: Redis;
+  private readonly googleClient: OAuth2Client;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -21,6 +24,7 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {
     this.redis = new Redis(this.config.get<string>('REDIS_URL')!);
+    this.googleClient = new OAuth2Client(this.config.get<string>('GOOGLE_CLIENT_ID'));
   }
 
   async sendOtp(phone: string): Promise<{ message: string; expires_in: number }> {
@@ -75,6 +79,70 @@ export class AuthService {
     };
   }
 
+  async googleLogin(dto: GoogleLoginDto): Promise<AuthResponseDto> {
+    const payload = await this.verifyGoogleToken(dto.id_token);
+
+    if (!payload.email || payload.email_verified === false) {
+      throw new UnauthorizedException('Google account has no verified email');
+    }
+
+    const email = payload.email;
+    const name = payload.name ?? email;
+    const avatarUrl = payload.picture;
+
+    // No dedicated google_id/email column yet — key Google users by a derived
+    // phone so the existing unique-phone find-or-create flow applies.
+    const mockPhone = `google-${email}`;
+    let user = await this.prisma.user.findUnique({ where: { phone: mockPhone } });
+
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: {
+          phone: mockPhone,
+          name,
+          avatar_url: avatarUrl,
+          district_id: null,
+        },
+      });
+      await this.prisma.wallet.create({ data: { user_id: user.id } });
+    } else {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          name,
+          avatar_url: avatarUrl || user.avatar_url,
+        },
+      });
+    }
+
+    const accessToken = this.signAccessToken(user.id, user.phone);
+    const refreshToken = this.signRefreshToken(user.id);
+
+    const refreshExpiry = this.parseExpiry(
+      this.config.get<string>('JWT_REFRESH_EXPIRY') ?? '30d',
+    );
+    await this.redis.set(REFRESH_KEY(user.id), refreshToken, 'EX', refreshExpiry);
+
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      user: { id: user.id, phone: user.phone, name: user.name, district_id: user.district_id },
+    };
+  }
+
+  private async verifyGoogleToken(idToken: string): Promise<TokenPayload> {
+    const audience = this.config.get<string>('GOOGLE_CLIENT_ID');
+    try {
+      const ticket = await this.googleClient.verifyIdToken({ idToken, audience });
+      const payload = ticket.getPayload();
+      if (!payload) throw new Error('Empty token payload');
+      return payload;
+    } catch (err) {
+      this.logger.warn(`Google token verification failed: ${err}`);
+      throw new UnauthorizedException('Invalid Google token');
+    }
+  }
+
   async refresh(refreshToken: string): Promise<{ access_token: string }> {
     let payload: JwtPayload & { type?: string };
     try {
@@ -110,6 +178,25 @@ export class AuthService {
   async getMe(userId: string) {
     return this.prisma.user.findUnique({
       where: { id: userId },
+      select: {
+        id: true,
+        phone: true,
+        name: true,
+        avatar_url: true,
+        district_id: true,
+        created_at: true,
+      },
+    });
+  }
+
+  async updateMe(userId: string, data: { name?: string; phone?: string; district_id?: string }) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: data.name,
+        phone: data.phone,
+        district_id: data.district_id,
+      },
       select: {
         id: true,
         phone: true,

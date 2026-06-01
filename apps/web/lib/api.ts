@@ -36,21 +36,27 @@ apiClient.interceptors.response.use(
   },
 );
 
-// ─── Auth ────────────────────────────────────────────────────────────────────
+// ─── Auth ─────────────────────────────────────────────────────────────────────
 
-export interface SendOtpResponse {
-  message: string;
-}
-
+export interface SendOtpResponse { message: string }
 export interface VerifyOtpResponse {
   accessToken: string;
   refreshToken: string;
-  user: {
-    id: string;
-    phone: string;
-    role: string;
-    name?: string;
-  };
+  user: { id: string; phone: string; role: string; name?: string };
+}
+export interface MeResponse {
+  id: string;
+  phone: string;
+  name: string | null;
+  avatar_url: string | null;
+  district_id: string | null;
+  created_at: string;
+}
+
+export interface GoogleLoginResponse {
+  access_token: string;
+  refresh_token: string;
+  user: { id: string; phone: string; name: string | null; district_id: string | null };
 }
 
 export const authApi = {
@@ -58,6 +64,14 @@ export const authApi = {
     apiClient.post<SendOtpResponse>('/auth/send-otp', { phone }).then((r) => r.data),
   verifyOtp: (phone: string, otp: string) =>
     apiClient.post<VerifyOtpResponse>('/auth/verify-otp', { phone, otp }).then((r) => r.data),
+  // Verifies the Google ID token server-side and returns a CityConnect session.
+  googleLogin: (idToken: string) =>
+    apiClient
+      .post<GoogleLoginResponse>('/auth/google', { id_token: idToken })
+      .then((r) => r.data),
+  getMe: () => apiClient.get<MeResponse>('/auth/me').then((r) => r.data),
+  updateMe: (name: string) =>
+    apiClient.patch<MeResponse>('/auth/me', { name }).then((r) => r.data),
 };
 
 // ─── Feed ─────────────────────────────────────────────────────────────────────
@@ -99,14 +113,26 @@ export interface MenuItem {
   price: number;
   category: string;
   isAvailable: boolean;
+  is_available?: boolean;
 }
 
-export interface FoodOrder {
+export interface PlacedFoodOrder {
   id: string;
   status: string;
-  total: number;
-  items: Array<{ name: string; quantity: number; price: number }>;
-  createdAt: string;
+  total_amount: string | number;
+  delivery_fee: string | number;
+  delivery_address: string;
+  estimated_time: number;
+  created_at: string;
+  items: Array<{
+    id: string;
+    menu_item_id: string;
+    quantity: number;
+    unit_price: string | number;
+    subtotal: string | number;
+    menu_item?: { name: string };
+  }>;
+  restaurant?: Restaurant;
 }
 
 export const foodApi = {
@@ -118,8 +144,46 @@ export const foodApi = {
     apiClient.get<Restaurant>(`/food/restaurants/${id}`).then((r) => r.data),
   getMenu: (restaurantId: string) =>
     apiClient.get<MenuItem[]>(`/food/restaurants/${restaurantId}/menu`).then((r) => r.data),
-  placeOrder: (restaurantId: string, items: Array<{ menuItemId: string; quantity: number }>) =>
-    apiClient.post<FoodOrder>('/food/orders', { restaurantId, items }).then((r) => r.data),
+  placeOrder: (
+    restaurantId: string,
+    items: Array<{ menu_item_id: string; quantity: number }>,
+    deliveryAddress: string,
+  ) =>
+    apiClient
+      .post<PlacedFoodOrder>('/food/orders', {
+        restaurant_id: restaurantId,
+        items,
+        delivery_address: deliveryAddress,
+      })
+      .then((r) => r.data),
+  getMyOrders: () =>
+    apiClient.get<PlacedFoodOrder[]>('/food/orders/my').then((r) => r.data),
+  rateOrder: (orderId: string, rating: number, comment?: string) =>
+    apiClient.post(`/food/orders/${orderId}/rate`, { rating, comment }).then((r) => r.data),
+};
+
+// ─── Restaurant Dashboard ─────────────────────────────────────────────────────
+
+export const restaurantApi = {
+  getMyOrders: (status?: string) =>
+    apiClient
+      .get<PlacedFoodOrder[]>('/food/restaurants/me/orders', { params: status ? { status } : undefined })
+      .then((r) => r.data),
+  updateOrderStatus: (orderId: string, status: string) =>
+    apiClient.patch(`/food/restaurants/me/orders/${orderId}/status`, { status }).then((r) => r.data),
+  addMenuItem: (data: { name: string; price: number; category: string; description?: string }) =>
+    apiClient.post<MenuItem>('/food/restaurants/me/menu', data).then((r) => r.data),
+  toggleMenuItem: (itemId: string, is_available: boolean) =>
+    apiClient.patch(`/food/restaurants/me/menu/${itemId}`, { is_available }).then((r) => r.data),
+  registerRestaurant: (data: {
+    name: string;
+    cuisine_type: string;
+    address: string;
+    district_id: string;
+    prep_time_min?: number;
+  }) => apiClient.post('/food/restaurants', data).then((r) => r.data),
+  getMyRestaurant: () =>
+    apiClient.get<Restaurant>('/food/restaurants/me').then((r) => r.data),
 };
 
 // ─── Health ───────────────────────────────────────────────────────────────────
@@ -146,7 +210,6 @@ export interface Slot {
   start_time: string;
   end_time: string;
   is_booked: boolean;
-  // legacy aliases kept for backward compat
   startTime?: string;
   endTime?: string;
   isBooked?: boolean;
@@ -188,6 +251,8 @@ export interface Merchant {
   address: string;
   is_open: boolean;
   district_id: string;
+  lat?: number;
+  lng?: number;
 }
 
 export interface Product {
@@ -197,7 +262,25 @@ export interface Product {
   price: number;
   category: string;
   inStock: boolean;
+  in_stock?: boolean;
   merchantId: string;
+}
+
+export interface CommerceOrder {
+  id: string;
+  status: string;
+  total_amount: string | number;
+  delivery_address?: string;
+  created_at: string;
+  items: Array<{
+    id: string;
+    product_id: string;
+    quantity: number;
+    unit_price: string | number;
+    subtotal: string | number;
+    product?: { name: string };
+  }>;
+  merchant?: Merchant;
 }
 
 export const commerceApi = {
@@ -209,8 +292,39 @@ export const commerceApi = {
     apiClient.get<Merchant>(`/commerce/merchants/${id}`).then((r) => r.data),
   getProducts: (merchantId: string) =>
     apiClient.get<Product[]>(`/commerce/merchants/${merchantId}/products`).then((r) => r.data),
-  placeOrder: (merchantId: string, items: Array<{ productId: string; quantity: number }>) =>
-    apiClient.post('/commerce/orders', { merchantId, items }).then((r) => r.data),
+  placeOrder: (
+    merchantId: string,
+    items: Array<{ product_id: string; quantity: number }>,
+    deliveryAddress: string,
+  ) =>
+    apiClient
+      .post<CommerceOrder>('/commerce/orders', {
+        merchant_id: merchantId,
+        items,
+        delivery_address: deliveryAddress,
+      })
+      .then((r) => r.data),
+  getMyOrders: () =>
+    apiClient.get<CommerceOrder[]>('/commerce/orders/my').then((r) => r.data),
+};
+
+// ─── Merchant Dashboard ───────────────────────────────────────────────────────
+
+export const merchantApi = {
+  getMyOrders: (status?: string) =>
+    apiClient
+      .get<CommerceOrder[]>('/commerce/merchants/me/orders', { params: status ? { status } : undefined })
+      .then((r) => r.data),
+  updateOrderStatus: (orderId: string, status: string) =>
+    apiClient.patch(`/commerce/merchants/me/orders/${orderId}/status`, { status }).then((r) => r.data),
+  getMyProducts: () =>
+    apiClient.get<Product[]>('/commerce/merchants/me/products').then((r) => r.data),
+  addProduct: (data: { name: string; price: number; category: string; description?: string }) =>
+    apiClient.post<Product>('/commerce/merchants/me/products', data).then((r) => r.data),
+  toggleStock: (productId: string, in_stock: boolean) =>
+    apiClient.patch(`/commerce/merchants/me/products/${productId}`, { in_stock }).then((r) => r.data),
+  getMyMerchant: () =>
+    apiClient.get<Merchant>('/commerce/merchants/me').then((r) => r.data),
 };
 
 // ─── Housing ──────────────────────────────────────────────────────────────────
@@ -230,14 +344,27 @@ export interface Property {
 
 export interface Enquiry {
   id: string;
-  propertyId: string;
-  message: string;
+  property_id: string;
+  tenant_id: string;
   status: string;
-  createdAt: string;
+  created_at: string;
+}
+
+export interface EnquiryMessage {
+  id: string;
+  enquiry_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface EnquiryWithContext extends Enquiry {
+  property?: Property;
+  messages?: EnquiryMessage[];
 }
 
 export const housingApi = {
-  getProperties: (districtId?: string, filters?: { type?: string; minRent?: number; maxRent?: number }) =>
+  getProperties: (districtId?: string, filters?: { type?: string }) =>
     apiClient
       .get<Property[]>('/housing/properties', {
         params: { district_id: districtId || process.env.NEXT_PUBLIC_DISTRICT_ID, ...filters },
@@ -245,8 +372,34 @@ export const housingApi = {
       .then((r) => r.data),
   getProperty: (id: string) =>
     apiClient.get<Property>(`/housing/properties/${id}`).then((r) => r.data),
+  getMyProperties: () =>
+    apiClient.get<Property[]>('/housing/properties/mine').then((r) => r.data),
+  createProperty: (data: {
+    title: string;
+    type: string;
+    rooms: number;
+    bathrooms?: number;
+    rent_amount: number;
+    address: string;
+    district_id: string;
+    amenities?: string[];
+  }) => apiClient.post<Property>('/housing/properties', data).then((r) => r.data),
+  updateProperty: (id: string, data: Partial<Property>) =>
+    apiClient.patch<Property>(`/housing/properties/${id}`, data).then((r) => r.data),
   sendEnquiry: (propertyId: string, message: string) =>
-    apiClient.post<Enquiry>('/housing/enquiries', { propertyId, message }).then((r) => r.data),
+    apiClient
+      .post<Enquiry>('/housing/enquiries', { property_id: propertyId, message })
+      .then((r) => r.data),
+  getMyEnquiries: () =>
+    apiClient.get<EnquiryWithContext[]>('/housing/enquiries/mine').then((r) => r.data),
+  getLandlordEnquiries: () =>
+    apiClient.get<EnquiryWithContext[]>('/housing/enquiries/received').then((r) => r.data),
+  getEnquiryMessages: (enquiryId: string) =>
+    apiClient.get<EnquiryMessage[]>(`/housing/enquiries/${enquiryId}/messages`).then((r) => r.data),
+  sendMessage: (enquiryId: string, body: string) =>
+    apiClient
+      .post<EnquiryMessage>(`/housing/enquiries/${enquiryId}/messages`, { body })
+      .then((r) => r.data),
 };
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -261,6 +414,8 @@ export interface Event {
   address: string;
   district_id: string;
   organiser_id: string;
+  is_published?: boolean;
+  is_free?: boolean;
 }
 
 export interface TicketType {
@@ -269,7 +424,18 @@ export interface TicketType {
   price: number;
   quantity: number;
   sold: number;
-  eventId: string;
+  event_id?: string;
+  event?: Event;
+}
+
+export interface Ticket {
+  id: string;
+  ticket_type_id: string;
+  buyer_id: string;
+  qr_code: string;
+  status: string;
+  created_at: string;
+  ticket_type?: TicketType & { event?: Event };
 }
 
 export const eventsApi = {
@@ -283,9 +449,29 @@ export const eventsApi = {
   getTicketTypes: (eventId: string) =>
     apiClient.get<TicketType[]>(`/events/${eventId}/ticket-types`).then((r) => r.data),
   purchaseTicket: (ticketTypeId: string) =>
-    apiClient.post('/events/tickets', { ticketTypeId }).then((r) => r.data),
+    apiClient.post<Ticket>('/events/tickets/purchase', { ticket_type_id: ticketTypeId }).then((r) => r.data),
+  getMyTickets: () =>
+    apiClient.get<Ticket[]>('/events/tickets/mine').then((r) => r.data),
   scanTicket: (qrCode: string) =>
-    apiClient.post('/events/tickets/scan', { qrCode }).then((r) => r.data),
+    apiClient.post('/events/tickets/scan', { qr_code: qrCode }).then((r) => r.data),
+  // Organiser
+  getMyEvents: () =>
+    apiClient.get<Event[]>('/events/mine').then((r) => r.data),
+  createEvent: (data: {
+    title: string;
+    description?: string;
+    category: string;
+    address: string;
+    district_id: string;
+    starts_at: string;
+    ends_at?: string;
+  }) => apiClient.post<Event>('/events/create', data).then((r) => r.data),
+  addTicketType: (eventId: string, data: { name: string; price: number; quantity: number }) =>
+    apiClient.post<TicketType>(`/events/${eventId}/ticket-types`, data).then((r) => r.data),
+  publishEvent: (eventId: string) =>
+    apiClient.post(`/events/${eventId}/publish`).then((r) => r.data),
+  getEventAttendees: (eventId: string) =>
+    apiClient.get<Ticket[]>(`/events/${eventId}/attendees`).then((r) => r.data),
 };
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
@@ -304,35 +490,27 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface FundWalletResponse {
+  authorization_url: string;
+  reference: string;
+}
+
+export interface VerifyPaymentResponse {
+  success: boolean;
+  amount: number;
+  message?: string;
+}
+
 export const paymentsApi = {
   getWallet: () => apiClient.get<Wallet>('/payments/wallet').then((r) => r.data),
   getTransactions: () =>
     apiClient.get<Transaction[]>('/payments/transactions').then((r) => r.data),
   fundWallet: (amount: number, callbackUrl: string) =>
-    apiClient.post('/payments/fund', { amount, callbackUrl }).then((r) => r.data),
+    apiClient.post<FundWalletResponse>('/payments/fund', { amount, callbackUrl }).then((r) => r.data),
+  verifyPayment: (reference: string) =>
+    apiClient.post<VerifyPaymentResponse>('/payments/verify', { reference }).then((r) => r.data),
   transfer: (recipientPhone: string, amount: number) =>
     apiClient.post('/payments/transfer', { recipientPhone, amount }).then((r) => r.data),
-};
-
-// ─── Merchant Dashboard ───────────────────────────────────────────────────────
-
-export interface MerchantOrder {
-  id: string;
-  items: Array<{ name: string; quantity: number; price: number }>;
-  total: number;
-  status: string;
-  createdAt: string;
-}
-
-export const merchantApi = {
-  getMyOrders: () => apiClient.get<MerchantOrder[]>('/commerce/merchant/orders').then((r) => r.data),
-  updateOrderStatus: (orderId: string, status: string) =>
-    apiClient.patch(`/commerce/orders/${orderId}/status`, { status }).then((r) => r.data),
-  getMyProducts: () => apiClient.get<Product[]>('/commerce/merchant/products').then((r) => r.data),
-  createProduct: (data: Partial<Product>) =>
-    apiClient.post<Product>('/commerce/products', data).then((r) => r.data),
-  toggleStock: (productId: string, inStock: boolean) =>
-    apiClient.patch(`/commerce/products/${productId}`, { inStock }).then((r) => r.data),
 };
 
 // ─── Delivery ─────────────────────────────────────────────────────────────────
@@ -340,20 +518,26 @@ export const merchantApi = {
 export interface DeliveryJob {
   id: string;
   status: string;
-  pickupAddress: string;
-  dropoffAddress: string;
-  fee: number;
-  createdAt: string;
+  source_module: string;
+  source_order_id: string;
+  pickup_address: string;
+  dropoff_address: string;
+  fee: number | string;
+  rider_id?: string;
+  created_at: string;
+  rider?: { id: string; user_id: string };
 }
 
 export const deliveryApi = {
-  getAvailableJobs: () =>
-    apiClient.get<DeliveryJob[]>('/delivery/jobs/available').then((r) => r.data),
+  getPendingJobs: () =>
+    apiClient.get<DeliveryJob[]>('/delivery/jobs/pending').then((r) => r.data),
   acceptJob: (jobId: string) =>
     apiClient.post(`/delivery/jobs/${jobId}/accept`).then((r) => r.data),
   updateJobStatus: (jobId: string, status: string) =>
     apiClient.patch(`/delivery/jobs/${jobId}/status`, { status }).then((r) => r.data),
-  setOnlineStatus: (online: boolean) =>
-    apiClient.post('/delivery/riders/status', { online }).then((r) => r.data),
+  setOnlineStatus: (is_online: boolean) =>
+    apiClient.patch('/delivery/riders/me/status', { is_online }).then((r) => r.data),
   getMyJobs: () => apiClient.get<DeliveryJob[]>('/delivery/jobs/mine').then((r) => r.data),
+  getCustomerJobs: () => apiClient.get<DeliveryJob[]>('/delivery/jobs/customer').then((r) => r.data),
+  getJobById: (jobId: string) => apiClient.get<DeliveryJob>(`/delivery/jobs/${jobId}`).then((r) => r.data),
 };

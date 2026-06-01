@@ -10,6 +10,7 @@ import { FoodOrder, FoodRating, FoodOrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { PaymentsService } from '../../core/payments/payments.service';
 import { EventBus } from '../../platform/event-bus';
+import { DispatchBus } from '../../platform/dispatch-bus';
 import { CreateFoodOrderDto } from './dto/create-food-order.dto';
 import { UpdateFoodOrderStatusDto } from './dto/update-food-order-status.dto';
 import { RateRestaurantDto } from './dto/rate-restaurant.dto';
@@ -24,6 +25,7 @@ export class FoodOrderService {
     private readonly prisma: PrismaService,
     private readonly paymentsService: PaymentsService,
     private readonly eventBus: EventBus,
+    private readonly dispatchBus: DispatchBus,
   ) {}
 
   async createFoodOrder(customerId: string, dto: CreateFoodOrderDto): Promise<FoodOrder & { items: any[] }> {
@@ -103,6 +105,26 @@ export class FoodOrderService {
       throw err;
     }
 
+    // Fetch customer phone for the delivery job
+    const customer = await this.prisma.user.findUnique({
+      where: { id: customerId },
+      select: { phone: true },
+    });
+
+    await this.dispatchBus.emit({
+      type: 'FOOD_ORDER_PLACED',
+      order_id: order.id,
+      restaurant_id: restaurant.id,
+      restaurant_name: restaurant.name,
+      restaurant_address: restaurant.address,
+      pickup_lat: restaurant.lat ?? 0,
+      pickup_lng: restaurant.lng ?? 0,
+      dropoff_address: dto.delivery_address ?? 'To be confirmed by customer',
+      customer_id: customerId,
+      customer_phone: customer?.phone ?? '',
+      delivery_fee: DELIVERY_FEE,
+    });
+
     if (restaurant.prep_time_min < 20) {
       await this.eventBus.emit({
         type: 'FAST_DELIVERY_AVAILABLE',
@@ -132,20 +154,6 @@ export class FoodOrderService {
       where: { id: orderId },
       data: { status: dto.status },
     });
-
-    if (dto.status === FoodOrderStatus.DELIVERED) {
-      try {
-        const restaurantWallet = await this.paymentsService.getWallet(restaurant.user_id);
-        await this.paymentsService.creditWallet(
-          restaurantWallet.id,
-          order.total_amount.toNumber(),
-          `Food order payout: ${order.id}`,
-          { order_id: order.id, customer_id: order.customer_id },
-        );
-      } catch (err) {
-        this.logger.error(`Restaurant credit failed for order ${order.id}: ${err}`);
-      }
-    }
 
     return updated;
   }
@@ -186,6 +194,31 @@ export class FoodOrderService {
     });
 
     return rating;
+  }
+
+  async markOrderDeliveredAndPayRestaurant(orderId: string): Promise<void> {
+    const order = await this.prisma.foodOrder.findUnique({ where: { id: orderId } });
+    if (!order || order.status === FoodOrderStatus.DELIVERED) return;
+
+    await this.prisma.foodOrder.update({
+      where: { id: orderId },
+      data: { status: FoodOrderStatus.DELIVERED },
+    });
+
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: order.restaurant_id } });
+    if (!restaurant) return;
+
+    try {
+      const restaurantWallet = await this.paymentsService.getWallet(restaurant.user_id);
+      await this.paymentsService.creditWallet(
+        restaurantWallet.id,
+        order.total_amount.toNumber(),
+        `Food order payout: ${orderId}`,
+        { order_id: orderId },
+      );
+    } catch (err) {
+      this.logger.error(`Restaurant credit failed for order ${orderId}: ${err}`);
+    }
   }
 
   async getCustomerOrders(customerId: string): Promise<FoodOrder[]> {

@@ -59,6 +59,13 @@ export class EventService {
     return updated;
   }
 
+  async getTicketTypes(eventId: string): Promise<any[]> {
+    return this.prisma.ticketType.findMany({
+      where: { event_id: eventId },
+      orderBy: { price: 'asc' },
+    });
+  }
+
   async addTicketType(userId: string, eventId: string, dto: CreateTicketTypeDto): Promise<any> {
     const organiser = await this.organiserService.getOrganiserByUserId(userId);
     const event = await this.prisma.event.findUnique({ where: { id: eventId } });

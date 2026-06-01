@@ -57,7 +57,8 @@ export class TicketService {
     });
 
     const remaining = ticketType.quantity - ticketType.sold - 1;
-    if (remaining < 10) {
+    const threshold = Math.floor(ticketType.quantity * 0.2);
+    if (remaining < threshold) {
       await this.eventBus.emit({
         type: 'EVENT_SELLING_FAST',
         event_id: ticketType.event_id,

@@ -4,6 +4,7 @@ import { OrderStatus, Prisma } from '@prisma/client';
 import { OrderService } from './order.service';
 import { PrismaService } from './prisma.service';
 import { PaymentsService } from '../../core/payments/payments.service';
+import { DispatchBus } from '../../platform/dispatch-bus';
 
 const makeProduct = (id: string, merchantId: string, inStock = true, price = '100.00') => ({
   id,
@@ -20,6 +21,7 @@ const wallet = { id: 'wallet-1', balance: new Prisma.Decimal('5000.00') };
 const mockPrisma = {
   product: { findMany: jest.fn(), update: jest.fn() },
   merchant: { findUnique: jest.fn() },
+  user: { findUnique: jest.fn() },
   order: {
     create: jest.fn(),
     findUnique: jest.fn(),
@@ -35,6 +37,10 @@ const mockPayments = {
   creditWallet: jest.fn(),
 };
 
+const mockDispatchBus = {
+  emit: jest.fn().mockResolvedValue(undefined),
+};
+
 describe('OrderService', () => {
   let service: OrderService;
 
@@ -46,6 +52,7 @@ describe('OrderService', () => {
         OrderService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: PaymentsService, useValue: mockPayments },
+        { provide: DispatchBus, useValue: mockDispatchBus },
       ],
     }).compile();
 

@@ -1,16 +1,28 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Phone, ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { OtpInput } from '@/components/OtpInput';
 import { authApi } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+
+type GoogleIdentity = {
+  accounts: {
+    id: {
+      initialize: (config: {
+        client_id: string;
+        callback: (res: { credential: string }) => void;
+      }) => void;
+      renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+    };
+  };
+};
 
 export default function AuthPage() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -18,12 +30,44 @@ export default function AuthPage() {
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const { login, isAuthenticated } = useAuth();
+  const { login, loginWithGoogle, isAuthenticated } = useAuth();
   const router = useRouter();
+
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     if (isAuthenticated) router.push('/');
   }, [isAuthenticated, router]);
+
+  // Initialise Google Identity Services and render its button. The credential
+  // it returns is a Google ID token, which the API verifies server-side.
+  const initGoogle = () => {
+    const g = (window as unknown as { google?: GoogleIdentity }).google;
+    if (!g || !googleClientId || !googleBtnRef.current) return;
+    g.accounts.id.initialize({
+      client_id: googleClientId,
+      callback: async ({ credential }: { credential: string }) => {
+        setLoading(true);
+        try {
+          await loginWithGoogle(credential);
+          toast.success('Welcome to CityConnect!');
+          router.push('/');
+        } catch (err: unknown) {
+          const error = err as { response?: { data?: { message?: string } } };
+          toast.error(error?.response?.data?.message ?? 'Google sign-in failed');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+    g.accounts.id.renderButton(googleBtnRef.current, {
+      theme: 'outline',
+      size: 'large',
+      width: 320,
+      text: 'continue_with',
+    });
+  };
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -79,23 +123,74 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center bg-gradient-to-br from-brand-navy/5 to-brand-green/5 px-4 py-12">
-      <Card className="w-full max-w-md shadow-lg">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1a1a2e]">
-            <span className="text-2xl font-black text-white">CC</span>
+    <div className="flex min-h-[calc(100vh-4rem)]">
+      {googleClientId && (
+        <Script
+          src="https://accounts.google.com/gsi/client"
+          strategy="afterInteractive"
+          onLoad={initGoogle}
+        />
+      )}
+      {/* Left — brand panel (desktop only) */}
+      <div className="relative hidden w-1/2 overflow-hidden bg-[#1a1a2e] lg:block">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-20 -top-20 h-80 w-80 rounded-full bg-[#0f9b58]/15 blur-3xl" />
+          <div className="absolute -bottom-10 right-0 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
+        </div>
+        <div className="relative flex h-full flex-col justify-between p-12">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f9b58]">
+              <span className="text-sm font-black text-white">CC</span>
+            </div>
+            <span className="text-lg font-bold text-white">CityConnect</span>
           </div>
-          <CardTitle className="text-2xl">
-            {step === 'phone' ? 'Sign in to CityConnect' : 'Verify your number'}
-          </CardTitle>
-          <CardDescription>
-            {step === 'phone'
-              ? 'Enter your Nigerian phone number to continue'
-              : `Enter the 6-digit OTP sent to ${normalizePhone(phone)}`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+
+          <div>
+            <h2 className="mb-4 text-4xl font-extrabold leading-tight text-white">
+              Your city,{' '}
+              <span className="bg-gradient-to-r from-[#0f9b58] to-emerald-400 bg-clip-text text-transparent">
+                one app
+              </span>
+            </h2>
+            <p className="max-w-sm text-white/60">
+              Food, healthcare, housing, events — and one wallet to pay for all of it.
+            </p>
+            <div className="mt-8 space-y-3">
+              {['Order food & track delivery live', 'Buy event tickets with QR entry', 'Find homes & message landlords'].map((t) => (
+                <div key={t} className="flex items-center gap-3 text-sm text-white/70">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f9b58]/20 text-[#0f9b58]">✓</span>
+                  {t}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-xs text-white/40">Live in Yaba · Expanding across Lagos soon</p>
+        </div>
+      </div>
+
+      {/* Right — form panel */}
+      <div className="flex w-full items-center justify-center px-4 py-12 lg:w-1/2">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 text-center lg:hidden">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1a1a2e]">
+              <span className="text-xl font-black text-white">CC</span>
+            </div>
+          </div>
+
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold text-[#1a1a2e]">
+              {step === 'phone' ? 'Welcome back' : 'Verify your number'}
+            </h1>
+            <p className="mt-1 text-sm text-gray-500">
+              {step === 'phone'
+                ? 'Enter your phone number to sign in or create an account'
+                : `We sent a 6-digit code to ${normalizePhone(phone)}`}
+            </p>
+          </div>
+
           {step === 'phone' ? (
+            <>
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone number</Label>
@@ -124,6 +219,17 @@ export default function AuthPage() {
                 Send OTP
               </Button>
             </form>
+            {googleClientId && (
+              <>
+                <div className="my-6 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-gray-200" />
+                  <span className="text-xs font-medium text-gray-400">or</span>
+                  <div className="h-px flex-1 bg-gray-200" />
+                </div>
+                <div ref={googleBtnRef} className="flex justify-center" />
+              </>
+            )}
+            </>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-6">
               <div className="space-y-3">
@@ -160,8 +266,12 @@ export default function AuthPage() {
               </button>
             </form>
           )}
-        </CardContent>
-      </Card>
+
+          <p className="mt-8 text-center text-xs text-gray-400">
+            By continuing you agree to CityConnect&apos;s Terms & Privacy Policy
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

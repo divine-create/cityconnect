@@ -28,7 +28,7 @@ function RiderDashboardContent() {
 
   const { data: availableJobs = [], isLoading: loadingJobs } = useQuery({
     queryKey: ['availableJobs'],
-    queryFn: deliveryApi.getAvailableJobs,
+    queryFn: deliveryApi.getPendingJobs,
     enabled: online,
     refetchInterval: online ? 15000 : false,
   });
@@ -98,13 +98,13 @@ function RiderDashboardContent() {
           <CardContent className="space-y-2">
             <p className="flex items-center gap-2 text-sm">
               <MapPin className="h-4 w-4 text-green-600" />
-              <span className="font-medium">Pickup:</span> {activeJob.pickupAddress}
+              <span className="font-medium">Pickup:</span> {activeJob.pickup_address}
             </p>
             <p className="flex items-center gap-2 text-sm">
               <MapPin className="h-4 w-4 text-red-500" />
-              <span className="font-medium">Dropoff:</span> {activeJob.dropoffAddress}
+              <span className="font-medium">Dropoff:</span> {activeJob.dropoff_address}
             </p>
-            <p className="text-sm font-semibold text-[#0f9b58]">Fee: {formatCurrency(activeJob.fee)}</p>
+            <p className="text-sm font-semibold text-[#0f9b58]">Fee: {formatCurrency(Number(activeJob.fee))}</p>
             <div className="flex gap-2 pt-2">
               <Button size="sm" variant="green" onClick={() => deliveryApi.updateJobStatus(activeJob.id, 'PICKED_UP')}>
                 Mark Picked Up
@@ -146,14 +146,14 @@ function RiderDashboardContent() {
                       <div className="space-y-1">
                         <p className="flex items-center gap-2 text-sm">
                           <MapPin className="h-4 w-4 text-green-600 shrink-0" />
-                          {job.pickupAddress}
+                          {job.pickup_address}
                         </p>
                         <p className="flex items-center gap-2 text-sm">
                           <MapPin className="h-4 w-4 text-red-500 shrink-0" />
-                          {job.dropoffAddress}
+                          {job.dropoff_address}
                         </p>
                       </div>
-                      <p className="font-bold text-[#0f9b58]">{formatCurrency(job.fee)}</p>
+                      <p className="font-bold text-[#0f9b58]">{formatCurrency(Number(job.fee))}</p>
                     </div>
                     <Button
                       size="sm"
@@ -189,9 +189,9 @@ function RiderDashboardContent() {
                       <Badge variant={JOB_STATUS_COLORS[job.status] ?? 'gray'} className="mb-1">
                         {job.status}
                       </Badge>
-                      <p className="text-sm text-muted-foreground">{formatDateTime(job.createdAt)}</p>
+                      <p className="text-sm text-muted-foreground">{formatDateTime(job.created_at)}</p>
                     </div>
-                    <p className="font-semibold text-[#0f9b58]">{formatCurrency(job.fee)}</p>
+                    <p className="font-semibold text-[#0f9b58]">{formatCurrency(Number(job.fee))}</p>
                   </CardContent>
                 </Card>
               ))}

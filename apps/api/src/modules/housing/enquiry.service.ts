@@ -18,11 +18,19 @@ export class EnquiryService {
     const existing = await this.prisma.enquiry.findFirst({
       where: { property_id: dto.property_id, tenant_id: tenantId, status: 'OPEN' },
     });
-    if (existing) return existing;
 
-    return this.prisma.enquiry.create({
+    const enquiry = existing ?? await this.prisma.enquiry.create({
       data: { property_id: dto.property_id, tenant_id: tenantId },
     });
+
+    // Send the initial message in the same request if provided
+    if (dto.message?.trim()) {
+      await this.prisma.enquiryMessage.create({
+        data: { enquiry_id: enquiry.id, sender_id: tenantId, body: dto.message.trim() },
+      });
+    }
+
+    return enquiry;
   }
 
   async sendMessage(userId: string, enquiryId: string, dto: SendMessageDto): Promise<any> {
@@ -69,7 +77,11 @@ export class EnquiryService {
     const landlord = await this.landlordService.getLandlordByUserId(userId);
     return this.prisma.enquiry.findMany({
       where: { property: { landlord_id: landlord.id } },
-      include: { property: true },
+      include: {
+        property: true,
+        messages: { orderBy: { created_at: 'desc' }, take: 1 },
+      },
+      orderBy: { created_at: 'desc' },
     });
   }
 }

@@ -46,6 +46,11 @@ export class FoodController {
     return this.restaurantService.onboardRestaurant(user.id, dto);
   }
 
+  @Get('restaurants/me')
+  async getMyRestaurant(@CurrentUser() user: User) {
+    return this.restaurantService.getRestaurantByUserId(user.id);
+  }
+
   @Patch('restaurants/me')
   async updateRestaurant(@CurrentUser() user: User, @Body() dto: Partial<CreateRestaurantDto>) {
     return this.restaurantService.updateRestaurant(user.id, dto);

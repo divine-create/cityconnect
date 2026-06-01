@@ -14,11 +14,20 @@ const mockPrisma = {
   user: {
     findUnique: jest.fn(),
     create: jest.fn(),
+    update: jest.fn(),
   },
   wallet: {
     create: jest.fn(),
   },
 };
+
+const mockVerifyIdToken = jest.fn();
+
+jest.mock('google-auth-library', () => ({
+  OAuth2Client: jest.fn().mockImplementation(() => ({
+    verifyIdToken: mockVerifyIdToken,
+  })),
+}));
 
 const mockJwt = {
   sign: jest.fn(),
@@ -36,6 +45,7 @@ const mockConfig = {
       TERMII_BASE_URL: 'https://api.ng.termii.com/api',
       TERMII_SENDER_ID: 'CityConnect',
       TERMII_API_KEY: 'test-key',
+      GOOGLE_CLIENT_ID: 'test-google-client-id.apps.googleusercontent.com',
     };
     return values[key];
   }),
@@ -138,6 +148,88 @@ describe('AuthService', () => {
 
       await service.verifyOtp(phone, code);
       expect(mockPrisma.wallet.create).toHaveBeenCalledWith({ data: { user_id: fakeUser.id } });
+    });
+  });
+
+  describe('googleLogin', () => {
+    const idToken = 'google-id-token';
+    const googlePayload = {
+      email: 'chidi@gmail.com',
+      email_verified: true,
+      name: 'Chidi Okeke',
+      picture: 'https://example.com/avatar.png',
+    };
+    const mockPhone = 'google-chidi@gmail.com';
+    const fakeUser = {
+      id: 'user-g1',
+      phone: mockPhone,
+      name: 'Chidi Okeke',
+      avatar_url: 'https://example.com/avatar.png',
+      district_id: null,
+    };
+
+    const mockTicket = (payload: unknown) => ({ getPayload: () => payload });
+
+    it('verifies the ID token against the configured client ID', async () => {
+      mockVerifyIdToken.mockResolvedValue(mockTicket(googlePayload));
+      mockPrisma.user.findUnique.mockResolvedValue(fakeUser);
+      mockPrisma.user.update.mockResolvedValue(fakeUser);
+      mockJwt.sign.mockReturnValueOnce('access-token').mockReturnValueOnce('refresh-token');
+      mockRedis.set.mockResolvedValue('OK');
+
+      await service.googleLogin({ id_token: idToken });
+
+      expect(mockVerifyIdToken).toHaveBeenCalledWith({
+        idToken,
+        audience: 'test-google-client-id.apps.googleusercontent.com',
+      });
+    });
+
+    it('returns tokens for an existing Google user and updates profile', async () => {
+      mockVerifyIdToken.mockResolvedValue(mockTicket(googlePayload));
+      mockPrisma.user.findUnique.mockResolvedValue(fakeUser);
+      mockPrisma.user.update.mockResolvedValue(fakeUser);
+      mockJwt.sign.mockReturnValueOnce('access-token').mockReturnValueOnce('refresh-token');
+      mockRedis.set.mockResolvedValue('OK');
+
+      const result = await service.googleLogin({ id_token: idToken });
+
+      expect(mockPrisma.user.update).toHaveBeenCalled();
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+      expect(result.access_token).toBe('access-token');
+      expect(result.refresh_token).toBe('refresh-token');
+      expect(result.user.id).toBe('user-g1');
+    });
+
+    it('creates a new user and wallet on first Google login', async () => {
+      mockVerifyIdToken.mockResolvedValue(mockTicket(googlePayload));
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.user.create.mockResolvedValue(fakeUser);
+      mockPrisma.wallet.create.mockResolvedValue({});
+      mockJwt.sign.mockReturnValueOnce('access-token').mockReturnValueOnce('refresh-token');
+      mockRedis.set.mockResolvedValue('OK');
+
+      await service.googleLogin({ id_token: idToken });
+
+      expect(mockPrisma.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ phone: mockPhone, name: 'Chidi Okeke' }),
+      });
+      expect(mockPrisma.wallet.create).toHaveBeenCalledWith({ data: { user_id: fakeUser.id } });
+    });
+
+    it('throws if the Google token is invalid', async () => {
+      mockVerifyIdToken.mockRejectedValue(new Error('Invalid token signature'));
+
+      await expect(service.googleLogin({ id_token: idToken })).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('throws if the Google account has no verified email', async () => {
+      mockVerifyIdToken.mockResolvedValue(
+        mockTicket({ ...googlePayload, email_verified: false }),
+      );
+
+      await expect(service.googleLogin({ id_token: idToken })).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
     });
   });
 

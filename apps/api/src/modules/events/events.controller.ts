@@ -92,6 +92,12 @@ export class EventsController {
     return this.eventService.publishEvent(user.id, id);
   }
 
+  @Get(':id/ticket-types')
+  @Public()
+  async getTicketTypes(@Param('id') id: string) {
+    return this.eventService.getTicketTypes(id);
+  }
+
   @Post(':id/ticket-types')
   async addTicketType(
     @CurrentUser() user: User,

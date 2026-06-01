@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CartDrawer, CartItem } from '@/components/CartDrawer';
 import { commerceApi } from '@/lib/api';
@@ -18,6 +20,7 @@ export default function MerchantPage() {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [deliveryAddress, setDeliveryAddress] = useState('');
 
   const { data: merchant, isLoading: loadingMerchant } = useQuery({
     queryKey: ['merchant', id],
@@ -42,8 +45,16 @@ export default function MerchantPage() {
 
   const handleCheckout = async () => {
     if (!isAuthenticated) { router.push('/auth'); return; }
+    if (!deliveryAddress.trim()) {
+      toast.error('Please enter your delivery address');
+      return;
+    }
     try {
-      await commerceApi.placeOrder(id, cart.map((i) => ({ productId: i.id, quantity: i.quantity })));
+      await commerceApi.placeOrder(
+        id,
+        cart.map((i) => ({ product_id: i.id, quantity: i.quantity })),
+        deliveryAddress.trim(),
+      );
       toast.success('Order placed!');
       setCart([]);
     } catch { toast.error('Failed to place order.'); }
@@ -119,6 +130,21 @@ export default function MerchantPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {cart.length > 0 && (
+        <div className="fixed bottom-24 left-1/2 z-40 w-full max-w-sm -translate-x-1/2 rounded-2xl border bg-white px-4 py-3 shadow-lg">
+          <Label htmlFor="delivery-address" className="mb-1 block text-sm font-medium">
+            Delivery address
+          </Label>
+          <Input
+            id="delivery-address"
+            className="rounded-xl border-gray-200 focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"
+            placeholder="e.g. 12 Admiralty Way, Lekki Phase 1"
+            value={deliveryAddress}
+            onChange={(e) => setDeliveryAddress(e.target.value)}
+          />
         </div>
       )}
 

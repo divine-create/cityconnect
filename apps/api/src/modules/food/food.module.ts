@@ -3,13 +3,15 @@ import { FoodController } from './food.controller';
 import { RestaurantService } from './restaurant.service';
 import { MenuService } from './menu.service';
 import { FoodOrderService } from './food-order.service';
+import { FoodDispatchProcessor } from './dispatch.processor';
 import { PrismaService } from './prisma.service';
 import { PaymentsModule } from '../../core/payments/payments.module';
 import { EventBusModule } from '../../platform/event-bus.module';
+import { DispatchBusModule } from '../../platform/dispatch-bus.module';
 
 @Module({
-  imports: [PaymentsModule, EventBusModule],
+  imports: [PaymentsModule, EventBusModule, DispatchBusModule],
   controllers: [FoodController],
-  providers: [RestaurantService, MenuService, FoodOrderService, PrismaService],
+  providers: [RestaurantService, MenuService, FoodOrderService, FoodDispatchProcessor, PrismaService],
 })
 export class FoodModule {}

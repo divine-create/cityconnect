@@ -54,9 +54,20 @@ export class CommerceController {
     return this.merchantService.onboardMerchant(user.id, dto);
   }
 
+  @Get('merchants/me')
+  async getMyMerchant(@CurrentUser() user: User) {
+    return this.merchantService.getMerchantByUserId(user.id);
+  }
+
   @Patch('merchants/me')
   async updateMerchant(@CurrentUser() user: User, @Body() dto: UpdateMerchantDto) {
     return this.merchantService.updateMerchant(user.id, dto);
+  }
+
+  @Get('merchants/me/products')
+  async getMyProducts(@CurrentUser() user: User) {
+    const merchant = await this.merchantService.getMerchantByUserId(user.id);
+    return this.productService.getMerchantProducts(merchant.id);
   }
 
   @Get('merchants/me/orders')
