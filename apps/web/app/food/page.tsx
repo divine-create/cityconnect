@@ -16,7 +16,11 @@ async function getRestaurants(): Promise<Restaurant[]> {
   }
 }
 
-export default async function FoodPage() {
+export default async function FoodPage({
+  searchParams,
+}: {
+  searchParams: { q?: string };
+}) {
   const restaurants = await getRestaurants();
 
   return (
@@ -25,7 +29,7 @@ export default async function FoodPage() {
         <h1 className="text-2xl font-bold text-[#1a1a2e]">🍔 Food</h1>
         <p className="text-muted-foreground">Order from restaurants near you</p>
       </div>
-      <FoodListings initialData={restaurants} />
+      <FoodListings initialData={restaurants} initialSearch={searchParams.q ?? ''} />
     </div>
   );
 }

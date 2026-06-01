@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -13,6 +13,7 @@ import { CartDrawer, CartItem } from '@/components/CartDrawer';
 import { foodApi } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
+import { getSavedAddresses, saveAddress } from '@/lib/userPrefs';
 
 export default function RestaurantPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +21,11 @@ export default function RestaurantPage() {
   const { isAuthenticated } = useAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSavedAddresses(getSavedAddresses());
+  }, []);
 
   const { data: restaurant, isLoading: loadingRestaurant } = useQuery({
     queryKey: ['restaurant', id],
@@ -62,14 +68,15 @@ export default function RestaurantPage() {
       return;
     }
     try {
-      await foodApi.placeOrder(
+      const order = await foodApi.placeOrder(
         id,
         cart.map((item) => ({ menu_item_id: item.id, quantity: item.quantity })),
         deliveryAddress.trim(),
       );
+      saveAddress(deliveryAddress.trim());
       toast.success('Order placed! Tracking your delivery.');
       setCart([]);
-      router.push('/orders');
+      router.push(`/food/order/${order.id}`);
     } catch {
       toast.error('Failed to place order. Check your wallet balance and try again.');
     }
@@ -183,6 +190,24 @@ export default function RestaurantPage() {
           <Label htmlFor="delivery-address" className="mb-1 block text-sm font-medium">
             Delivery address
           </Label>
+          {savedAddresses.length > 0 && (
+            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {savedAddresses.map((addr) => (
+                <button
+                  key={addr}
+                  type="button"
+                  onClick={() => setDeliveryAddress(addr)}
+                  className={`shrink-0 max-w-[200px] truncate rounded-full border px-3 py-1 text-xs transition ${
+                    deliveryAddress === addr
+                      ? 'border-[#0f9b58] bg-[#0f9b58]/10 text-[#0f9b58]'
+                      : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  {addr}
+                </button>
+              ))}
+            </div>
+          )}
           <Input
             id="delivery-address"
             className="rounded-xl border-gray-200 focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"

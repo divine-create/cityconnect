@@ -1,8 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Package, Clock, CheckCircle, XCircle, Truck } from 'lucide-react';
+import { ArrowLeft, Package, Clock, CheckCircle, XCircle, Truck, ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,21 +12,30 @@ import { foodApi, commerceApi, deliveryApi, type PlacedFoodOrder, type CommerceO
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
 const STATUS_ICON: Record<string, React.ReactNode> = {
-  PENDING:   <Clock className="h-4 w-4 text-orange-500" />,
-  CONFIRMED: <Package className="h-4 w-4 text-blue-500" />,
-  PREPARING: <Package className="h-4 w-4 text-blue-500" />,
-  READY:     <Truck className="h-4 w-4 text-blue-500" />,
-  DELIVERED: <CheckCircle className="h-4 w-4 text-green-500" />,
-  CANCELLED: <XCircle className="h-4 w-4 text-red-500" />,
+  PENDING:          <Clock className="h-4 w-4 text-orange-500" />,
+  CONFIRMED:        <Package className="h-4 w-4 text-blue-500" />,
+  PREPARING:        <Package className="h-4 w-4 text-blue-500" />,
+  READY:            <Truck className="h-4 w-4 text-blue-500" />,
+  READY_FOR_PICKUP: <Truck className="h-4 w-4 text-blue-500" />,
+  OUT_FOR_DELIVERY: <Truck className="h-4 w-4 text-indigo-500" />,
+  DELIVERED:        <CheckCircle className="h-4 w-4 text-green-500" />,
+  CANCELLED:        <XCircle className="h-4 w-4 text-red-500" />,
 };
 
 const STATUS_COLOR: Record<string, 'orange' | 'blue' | 'green' | 'red' | 'gray'> = {
-  PENDING:   'orange',
-  CONFIRMED: 'blue',
-  PREPARING: 'blue',
-  READY:     'blue',
-  DELIVERED: 'green',
-  CANCELLED: 'red',
+  PENDING:          'orange',
+  CONFIRMED:        'blue',
+  PREPARING:        'blue',
+  READY:            'blue',
+  READY_FOR_PICKUP: 'blue',
+  OUT_FOR_DELIVERY: 'blue',
+  DELIVERED:        'green',
+  CANCELLED:        'red',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  READY_FOR_PICKUP: 'READY',
+  OUT_FOR_DELIVERY: 'ON THE WAY',
 };
 
 function riderStatusLabel(job: DeliveryJob): string {
@@ -92,12 +102,16 @@ function OrdersContent() {
   const renderFoodOrder = (order: PlacedFoodOrder) => {
     const job = jobByOrderId.get(order.id);
     return (
-      <div key={order.id} className="rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:shadow-md">
+      <Link
+        key={order.id}
+        href={`/food/order/${order.id}`}
+        className="block rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      >
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="font-mono text-xs text-gray-400">#{order.id.slice(-8)}</span>
             <div className="flex items-center gap-1.5">
               {STATUS_ICON[order.status]}
-              <Badge variant={STATUS_COLOR[order.status] ?? 'gray'}>{order.status}</Badge>
+              <Badge variant={STATUS_COLOR[order.status] ?? 'gray'}>{STATUS_LABEL[order.status] ?? order.status}</Badge>
             </div>
           </div>
           <p className="text-sm font-semibold text-[#1a1a2e]">{order.restaurant?.name ?? 'Restaurant'}</p>
@@ -109,7 +123,10 @@ function OrdersContent() {
             <p className="text-xs text-gray-400">{formatDateTime(order.created_at)}</p>
           </div>
           <DeliveryBadge job={job} address={order.delivery_address} />
-      </div>
+          <div className="mt-2 flex items-center justify-end gap-0.5 text-xs font-medium text-[#0f9b58]">
+            Track order <ChevronRight className="h-3.5 w-3.5" />
+          </div>
+      </Link>
     );
   };
 

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Search, ArrowRight, Zap, Shield, Clock } from 'lucide-react';
 import { FeedEventCard } from '@/components/FeedEventCard';
@@ -24,8 +25,15 @@ const FEATURES = [
 
 export default function HomePage() {
   const [search, setSearch] = useState('');
+  const router = useRouter();
   const districtId = process.env.NEXT_PUBLIC_DISTRICT_ID;
   const { events, isLoading } = useFeed(districtId);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    router.push(q ? `/food?q=${encodeURIComponent(q)}` : '/food');
+  };
 
   return (
     <div className="min-h-screen">
@@ -54,7 +62,7 @@ export default function HomePage() {
             with one wallet. No app switching.
           </p>
 
-          <form onSubmit={(e) => e.preventDefault()} className="mx-auto mb-8 flex max-w-xl gap-2">
+          <form onSubmit={handleSearch} className="mx-auto mb-8 flex max-w-xl gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input

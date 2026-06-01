@@ -1,21 +1,47 @@
 'use client';
 
 import { useState } from 'react';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import type { Restaurant } from '@/lib/api';
 
 const CUISINES = ['All', 'Nigerian', 'Chinese', 'Continental', 'Fast Food', 'Grill', 'Seafood'];
 
-export function FoodListings({ initialData }: { initialData: Restaurant[] }) {
-  const [search, setSearch] = useState('');
-  const [cuisine, setCuisine] = useState('All');
+type SortKey = 'recommended' | 'rating' | 'fastest';
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: 'recommended', label: 'Recommended' },
+  { key: 'rating', label: 'Top rated' },
+  { key: 'fastest', label: 'Fastest' },
+];
 
-  const filtered = initialData.filter((r) => {
-    const matchSearch = r.name.toLowerCase().includes(search.toLowerCase());
-    const matchCuisine = cuisine === 'All' || r.cuisine_type.toLowerCase().includes(cuisine.toLowerCase());
-    return matchSearch && matchCuisine;
-  });
+export function FoodListings({
+  initialData,
+  initialSearch = '',
+}: {
+  initialData: Restaurant[];
+  initialSearch?: string;
+}) {
+  const [search, setSearch] = useState(initialSearch);
+  const [cuisine, setCuisine] = useState('All');
+  const [openOnly, setOpenOnly] = useState(false);
+  const [sort, setSort] = useState<SortKey>('recommended');
+
+  const filtered = initialData
+    .filter((r) => {
+      const matchSearch =
+        r.name.toLowerCase().includes(search.toLowerCase()) ||
+        r.cuisine_type.toLowerCase().includes(search.toLowerCase());
+      const matchCuisine = cuisine === 'All' || r.cuisine_type.toLowerCase().includes(cuisine.toLowerCase());
+      const matchOpen = !openOnly || r.is_open;
+      return matchSearch && matchCuisine && matchOpen;
+    })
+    .sort((a, b) => {
+      if (sort === 'rating') return (b.avg_rating ?? 0) - (a.avg_rating ?? 0);
+      if (sort === 'fastest') return (a.prep_time_min ?? 999) - (b.prep_time_min ?? 999);
+      // recommended: open first, then by rating
+      if (a.is_open !== b.is_open) return a.is_open ? -1 : 1;
+      return (b.avg_rating ?? 0) - (a.avg_rating ?? 0);
+    });
 
   const openCount = initialData.filter((r) => r.is_open).length;
 
@@ -42,8 +68,8 @@ export function FoodListings({ initialData }: { initialData: Restaurant[] }) {
         />
       </div>
 
-      {/* Filters */}
-      <div className="mb-6 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+      {/* Cuisine filters */}
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
         {CUISINES.map((c) => (
           <button
             key={c}
@@ -55,6 +81,35 @@ export function FoodListings({ initialData }: { initialData: Restaurant[] }) {
             }`}
           >
             {c}
+          </button>
+        ))}
+      </div>
+
+      {/* Sort + open-now */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setOpenOnly((v) => !v)}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+            openOnly
+              ? 'bg-green-100 text-green-700 ring-1 ring-green-300'
+              : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${openOnly ? 'bg-green-500' : 'bg-gray-300'}`} />
+          Open now
+        </button>
+        <span className="mx-1 h-4 w-px bg-gray-200" />
+        {SORTS.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => setSort(s.key)}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              sort === s.key
+                ? 'bg-[#0f9b58]/10 text-[#0f9b58] ring-1 ring-[#0f9b58]/30'
+                : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
+            }`}
+          >
+            {s.label}
           </button>
         ))}
       </div>

@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
-  User,
   Phone,
   Wallet,
   ShoppingBag,
@@ -13,6 +12,9 @@ import {
   Edit2,
   Check,
   X,
+  MapPin,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,12 +25,31 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { authApi, paymentsApi } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
+import { getSavedAddresses, saveAddress, removeAddress } from '@/lib/userPrefs';
 
 function ProfileContent() {
   const { user: authUser, logout } = useAuth();
   const queryClient = useQueryClient();
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
+  const [addresses, setAddresses] = useState<string[]>([]);
+  const [newAddress, setNewAddress] = useState('');
+
+  useEffect(() => {
+    setAddresses(getSavedAddresses());
+  }, []);
+
+  const addAddress = () => {
+    const trimmed = newAddress.trim();
+    if (!trimmed) return;
+    setAddresses(saveAddress(trimmed));
+    setNewAddress('');
+    toast.success('Address saved');
+  };
+
+  const deleteAddress = (addr: string) => {
+    setAddresses(removeAddress(addr));
+  };
 
   const { data: me, isLoading: loadingMe } = useQuery({
     queryKey: ['me'],
@@ -212,6 +233,62 @@ function ProfileContent() {
             </span>
             My Orders
           </Link>
+        </div>
+      </div>
+
+      {/* Saved addresses */}
+      <div className="mb-6 overflow-hidden rounded-2xl border bg-white shadow-sm">
+        <div className="flex items-center gap-2 border-b px-5 py-4">
+          <MapPin className="h-4 w-4 text-[#0f9b58]" />
+          <h2 className="text-base font-semibold text-[#1a1a2e]">Saved Addresses</h2>
+        </div>
+        <div className="p-4">
+          {addresses.length === 0 ? (
+            <p className="mb-3 text-sm text-gray-400">
+              No saved addresses yet. Addresses you order to are saved here for faster checkout.
+            </p>
+          ) : (
+            <ul className="mb-3 space-y-2">
+              {addresses.map((addr) => (
+                <li
+                  key={addr}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5"
+                >
+                  <span className="flex min-w-0 items-center gap-2 text-sm text-gray-700">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="truncate">{addr}</span>
+                  </span>
+                  <button
+                    onClick={() => deleteAddress(addr)}
+                    className="shrink-0 text-gray-400 transition hover:text-red-500"
+                    aria-label="Remove address"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center gap-2">
+            <Input
+              value={newAddress}
+              onChange={(e) => setNewAddress(e.target.value)}
+              placeholder="Add a delivery address"
+              className="h-10 rounded-xl"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') addAddress();
+              }}
+            />
+            <Button
+              size="icon"
+              variant="green"
+              className="h-10 w-10 shrink-0 rounded-xl"
+              onClick={addAddress}
+              aria-label="Save address"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 

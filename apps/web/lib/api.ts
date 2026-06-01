@@ -194,8 +194,15 @@ export const foodApi = {
       .then((r) => r.data),
   getMyOrders: () =>
     apiClient.get<PlacedFoodOrder[]>('/food/orders/my').then((r) => r.data),
+  getMyOrder: (orderId: string): Promise<PlacedFoodOrder | undefined> =>
+    apiClient
+      .get<PlacedFoodOrder[]>('/food/orders/my')
+      .then((r) => r.data.find((o) => o.id === orderId)),
+  // The API's RateRestaurantDto requires order_id in the body as well as the URL.
   rateOrder: (orderId: string, rating: number, comment?: string) =>
-    apiClient.post(`/food/orders/${orderId}/rate`, { rating, comment }).then((r) => r.data),
+    apiClient
+      .post(`/food/orders/${orderId}/rate`, { order_id: orderId, rating, comment })
+      .then((r) => r.data),
 };
 
 // ─── Restaurant Dashboard ─────────────────────────────────────────────────────
