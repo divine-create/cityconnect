@@ -57,8 +57,11 @@ export class OrderService {
       return { product_id: item.product_id, quantity: item.quantity, unit_price: unitPrice, subtotal };
     });
 
+    const subtotal = total;
+    const finalTotal = subtotal.add(DELIVERY_FEE);
+
     const wallet = await this.paymentsService.getWallet(buyerId);
-    if (new Prisma.Decimal(wallet.balance.toString()).lt(total)) {
+    if (new Prisma.Decimal(wallet.balance.toString()).lt(finalTotal)) {
       throw new BadRequestException('Insufficient wallet balance');
     }
 
@@ -68,7 +71,7 @@ export class OrderService {
         data: {
           merchant_id: dto.merchant_id,
           buyer_id: buyerId,
-          total_amount: total,
+          total_amount: finalTotal,
           delivery_address: dto.delivery_address,
           notes: dto.notes,
           items: {
@@ -97,7 +100,7 @@ export class OrderService {
     try {
       await this.paymentsService.debitWallet(
         wallet.id,
-        total.toNumber(),
+        finalTotal.toNumber(),
         `Commerce order: ${order.id}`,
         { order_id: order.id, merchant_id: dto.merchant_id },
       );
@@ -154,12 +157,20 @@ export class OrderService {
 
     try {
       const merchantWallet = await this.paymentsService.getWallet(merchant.user_id);
-      await this.paymentsService.creditWallet(
-        merchantWallet.id,
-        order.total_amount.toNumber(),
-        `Commerce order payout: ${orderId}`,
-        { order_id: orderId },
-      );
+      
+      const totalAmount = new Prisma.Decimal(order.total_amount.toString());
+      const subtotal = totalAmount.sub(DELIVERY_FEE);
+      const commission = subtotal.mul(0.10); // 10% platform commission
+      const merchantPayout = subtotal.sub(commission);
+
+      if (merchantPayout.toNumber() > 0) {
+        await this.paymentsService.creditWallet(
+          merchantWallet.id,
+          merchantPayout.toNumber(),
+          `Commerce order payout (less 10% commission): ${orderId}`,
+          { order_id: orderId, commission: commission.toNumber() },
+        );
+      }
     } catch (err) {
       this.logger.error(`Merchant credit failed for commerce order ${orderId}: ${err}`);
     }

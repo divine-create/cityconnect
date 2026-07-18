@@ -32,7 +32,7 @@ export class RiderService {
         vehicle_type: (dto.vehicle_type as any) ?? 'MOTORCYCLE',
         district_id: dto.district_id,
         is_online: false,
-        is_verified: false,
+        is_verified: true, // Auto-verified for MVP
       },
     });
   }

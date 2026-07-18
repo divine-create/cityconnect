@@ -56,6 +56,11 @@ export class HealthController {
     return this.clinicService.onboardClinic(user.id, dto);
   }
 
+  @Get('clinics/me')
+  async getMyClinic(@CurrentUser() user: User) {
+    return this.clinicService.getClinicByUserId(user.id);
+  }
+
   @Patch('clinics/me')
   async updateClinic(@CurrentUser() user: User, @Body() dto: Partial<CreateClinicDto>) {
     return this.clinicService.updateClinic(user.id, dto);

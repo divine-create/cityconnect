@@ -3,6 +3,7 @@ import { Restaurant } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { EventBus } from '../../platform/event-bus';
 import { CreateRestaurantDto } from './dto/create-restaurant.dto';
+import { UpdateRestaurantSettingsDto } from './dto/update-restaurant-settings.dto';
 
 @Injectable()
 export class RestaurantService {
@@ -52,8 +53,15 @@ export class RestaurantService {
     return restaurant;
   }
 
-  async getRestaurantById(restaurantId: string): Promise<Restaurant> {
-    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: restaurantId } });
+  async getRestaurantById(restaurantId: string) {
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      include: {
+        operating_hours: { orderBy: { day_of_week: 'asc' } },
+        announcements: { where: { is_active: true }, orderBy: { created_at: 'desc' }, take: 5 },
+        categories: { where: { is_active: true }, orderBy: { sort_order: 'asc' }, select: { id: true, name: true, sort_order: true } },
+      },
+    });
     if (!restaurant) throw new NotFoundException('Restaurant not found');
     return restaurant;
   }
@@ -100,6 +108,69 @@ export class RestaurantService {
     return updated;
   }
 
+  /** Full settings update including operating hours */
+  async updateSettings(userId: string, dto: UpdateRestaurantSettingsDto) {
+    const restaurant = await this.getRestaurantByUserId(userId);
+    const wasOpen = restaurant.is_open;
+
+    // Update restaurant fields
+    const updated = await this.prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.cuisine_type !== undefined && { cuisine_type: dto.cuisine_type }),
+        ...(dto.phone !== undefined && { phone: dto.phone }),
+        ...(dto.logo_url !== undefined && { logo_url: dto.logo_url }),
+        ...(dto.cover_url !== undefined && { cover_url: dto.cover_url }),
+        ...(dto.address !== undefined && { address: dto.address }),
+        ...(dto.lat !== undefined && { lat: dto.lat }),
+        ...(dto.lng !== undefined && { lng: dto.lng }),
+        ...(dto.is_open !== undefined && { is_open: dto.is_open }),
+        ...(dto.prep_time_min !== undefined && { prep_time_min: dto.prep_time_min }),
+        ...(dto.announcement !== undefined && { announcement: dto.announcement }),
+        ...(dto.max_orders_hour !== undefined && { max_orders_hour: dto.max_orders_hour }),
+      },
+    });
+
+    // Upsert operating hours if provided
+    if (dto.operating_hours?.length) {
+      await this.prisma.$transaction(
+        dto.operating_hours.map((oh) =>
+          this.prisma.operatingHours.upsert({
+            where: { restaurant_id_day_of_week: { restaurant_id: restaurant.id, day_of_week: oh.day_of_week } },
+            create: {
+              restaurant_id: restaurant.id,
+              day_of_week: oh.day_of_week,
+              open_time: oh.open_time,
+              close_time: oh.close_time,
+              is_closed: oh.is_closed ?? false,
+            },
+            update: {
+              open_time: oh.open_time,
+              close_time: oh.close_time,
+              is_closed: oh.is_closed ?? false,
+            },
+          }),
+        ),
+      );
+    }
+
+    // Emit feed event when restaurant opens
+    if (!wasOpen && updated.is_open) {
+      await this.eventBus.emit({
+        type: 'FAST_DELIVERY_AVAILABLE',
+        restaurant_id: updated.id,
+        restaurant_name: updated.name,
+        eta_minutes: updated.prep_time_min,
+        district_id: updated.district_id,
+      });
+    }
+
+    // Return restaurant with full details
+    return this.getRestaurantById(restaurant.id);
+  }
+
   async getDistrictRestaurants(
     districtId: string,
     cuisine_type?: string,
@@ -111,7 +182,6 @@ export class RestaurantService {
         district_id: districtId,
         is_active: true,
         ...(cuisine_type ? { cuisine_type } : {}),
-        // Match restaurant name, cuisine, or a dish name on the menu.
         ...(term
           ? {
               OR: [

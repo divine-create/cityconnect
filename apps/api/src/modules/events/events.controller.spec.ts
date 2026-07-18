@@ -46,6 +46,7 @@ class MockJwtGuard implements CanActivate {
 
 const mockOrganiserService = {
   onboardOrganiser: jest.fn(),
+  getOrganiserByUserId: jest.fn(),
 };
 
 const mockEventService = {
@@ -244,6 +245,22 @@ describe('EventsController (integration)', () => {
         .expect(200);
 
       expect(mockEventService.getTicketTypes).toHaveBeenCalledWith('event-1');
+    });
+  });
+
+  describe('GET /api/v1/events/organisers/me', () => {
+    it('returns the caller organiser when authed', async () => {
+      mockOrganiserService.getOrganiserByUserId.mockResolvedValue({ id: 'org-1' });
+      await request(app.getHttpServer())
+        .get('/api/v1/events/organisers/me')
+        .set('Authorization', 'Bearer valid-token')
+        .expect(200)
+        .expect((res) => expect(res.body).toEqual({ id: 'org-1' }));
+      expect(mockOrganiserService.getOrganiserByUserId).toHaveBeenCalledWith('user-1');
+    });
+
+    it('requires auth', async () => {
+      await request(app.getHttpServer()).get('/api/v1/events/organisers/me').expect(401);
     });
   });
 });

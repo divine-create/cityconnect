@@ -47,6 +47,11 @@ export class EventsController {
     return this.organiserService.onboardOrganiser(user.id, dto);
   }
 
+  @Get('organisers/me')
+  async getMyOrganiser(@CurrentUser() user: User) {
+    return this.organiserService.getOrganiserByUserId(user.id);
+  }
+
   @Post('create')
   async createEvent(@CurrentUser() user: User, @Body() dto: CreateEventDto) {
     return this.eventService.createEvent(user.id, dto);

@@ -102,6 +102,45 @@ model OtpCode {
   @@schema("core")
 }
 
+model AdminUser {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password_hash String
+  name          String
+  role          AdminRole @default(OPS)
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  audit_logs    AuditLog[]
+
+  @@schema("core")
+}
+
+model AuditLog {
+  id          String    @id @default(uuid())
+  admin_id    String
+  action      String    // e.g. "rider.verify", "order.cancel"
+  target_type String    // "Rider", "FoodOrder", etc.
+  target_id   String
+  before      Json?
+  after       Json?
+  ip          String?
+  created_at  DateTime  @default(now())
+  admin       AdminUser @relation(fields: [admin_id], references: [id])
+
+  @@index([admin_id])
+  @@index([target_type, target_id])
+  @@schema("core")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  OPS
+
+  @@schema("core")
+}
+
 model FeedEvent {
   id          String    @id @default(uuid())
   district_id String
@@ -236,42 +275,79 @@ enum OrderStatus {
 // ─── Food vertical ────────────────────────────────────────────────────────────
 
 model Restaurant {
-  id            String      @id @default(uuid())
-  user_id       String      @unique
-  name          String
-  description   String?
-  cuisine_type  String?
-  address       String
-  district_id   String
-  lat           Float?
-  lng           Float?
-  phone         String?
-  logo_url      String?
-  cover_url     String?
-  is_open       Boolean     @default(false)
-  is_active     Boolean     @default(true)
+  id              String      @id @default(uuid())
+  user_id         String      @unique
+  name            String
+  description     String?
+  cuisine_type    String?
+  address         String
+  district_id     String
+  lat             Float?
+  lng             Float?
+  phone           String?
+  logo_url        String?
+  cover_url       String?
+  is_open         Boolean     @default(false)
+  is_active       Boolean     @default(true)
   // Temporary pause for new orders (auto-resume timer). null/past = accepting.
-  paused_until  DateTime?
-  avg_rating    Float       @default(0)
-  rating_count  Int         @default(0)
-  prep_time_min Int         @default(20)
-  created_at    DateTime    @default(now())
-  updated_at    DateTime    @updatedAt
-  menu_items    MenuItem[]
-  food_orders   FoodOrder[]
+  paused_until    DateTime?
+  avg_rating      Float       @default(0)
+  rating_count    Int         @default(0)
+  prep_time_min   Int         @default(20)
+  announcement    String?     // Live merchant announcement banner
+  max_orders_hour Int?        // Rate-limit incoming orders per hour
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  menu_items      MenuItem[]
+  food_orders     FoodOrder[]
+  categories      MenuCategory[]
+  operating_hours OperatingHours[]
+  promo_codes     PromoCode[]
+  announcements   RestaurantAnnouncement[]
 
   @@index([district_id])
+  @@schema("food")
+}
+
+model OperatingHours {
+  id            String   @id @default(uuid())
+  restaurant_id String
+  day_of_week   Int      // 0=Sunday, 1=Monday, ..., 6=Saturday
+  open_time     String   // "09:00" 24h format
+  close_time    String   // "22:00" 24h format
+  is_closed     Boolean  @default(false) // true = closed this day
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurant_id], references: [id])
+
+  @@unique([restaurant_id, day_of_week])
+  @@schema("food")
+}
+
+model MenuCategory {
+  id            String     @id @default(uuid())
+  restaurant_id String
+  name          String
+  sort_order    Int        @default(0)
+  is_active     Boolean    @default(true)
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurant_id], references: [id])
+  menu_items    MenuItem[]
+
+  @@index([restaurant_id])
   @@schema("food")
 }
 
 model MenuItem {
   id            String          @id @default(uuid())
   restaurant_id String
+  category_id   String?
   name          String
   description   String?
   price         Decimal         @db.Decimal(10, 2)
   image_url     String?
-  category      String?
+  category      String?         // Legacy free-text category (kept for backwards compat)
   is_available  Boolean         @default(true)
   is_active     Boolean         @default(true)
   is_staff_pick Boolean         @default(false)
@@ -279,9 +355,11 @@ model MenuItem {
   created_at    DateTime        @default(now())
   updated_at    DateTime        @updatedAt
   restaurant    Restaurant      @relation(fields: [restaurant_id], references: [id])
+  menuCategory  MenuCategory?   @relation(fields: [category_id], references: [id])
   order_items   FoodOrderItem[]
 
   @@index([restaurant_id])
+  @@index([category_id])
   @@schema("food")
 }
 
@@ -291,15 +369,18 @@ model FoodOrder {
   customer_id      String
   status           FoodOrderStatus @default(PENDING)
   total_amount     Decimal         @db.Decimal(10, 2)
+  discount_amount  Decimal         @default(0) @db.Decimal(10, 2)
   delivery_address String?
   delivery_fee     Decimal         @default(0) @db.Decimal(10, 2)
   notes            String?
   cancel_reason    String?
+  promo_code_id    String?
   estimated_time   Int?
   created_at       DateTime        @default(now())
   updated_at       DateTime        @updatedAt
   restaurant       Restaurant      @relation(fields: [restaurant_id], references: [id])
   items            FoodOrderItem[]
+  updates          OrderUpdate[]
 
   @@index([customer_id])
   @@index([restaurant_id])
@@ -320,15 +401,65 @@ model FoodOrderItem {
   @@schema("food")
 }
 
+model OrderUpdate {
+  id         String   @id @default(uuid())
+  order_id   String
+  status     String
+  note       String?
+  created_by String?  // user_id of who made the update (restaurant staff, system)
+  created_at DateTime @default(now())
+  order      FoodOrder @relation(fields: [order_id], references: [id])
+
+  @@index([order_id])
+  @@schema("food")
+}
+
 model FoodRating {
-  id            String   @id @default(uuid())
-  restaurant_id String
-  customer_id   String
+  id              String   @id @default(uuid())
+  restaurant_id   String
+  customer_id     String
   order_id        String   @unique
   rating          Int
   delivery_rating Int?
   comment         String?
   created_at      DateTime @default(now())
+
+  @@index([restaurant_id])
+  @@schema("food")
+}
+
+model PromoCode {
+  id              String   @id @default(uuid())
+  restaurant_id   String
+  code            String
+  description     String?
+  discount_type   PromoDiscountType
+  discount_value  Decimal  @db.Decimal(10, 2)
+  min_order       Decimal  @default(0) @db.Decimal(10, 2)
+  max_uses        Int?
+  used_count      Int      @default(0)
+  valid_from      DateTime @default(now())
+  valid_until     DateTime?
+  is_active       Boolean  @default(true)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+  restaurant      Restaurant @relation(fields: [restaurant_id], references: [id])
+
+  @@unique([restaurant_id, code])
+  @@index([restaurant_id])
+  @@schema("food")
+}
+
+model RestaurantAnnouncement {
+  id            String   @id @default(uuid())
+  restaurant_id String
+  title         String
+  body          String?
+  is_active     Boolean  @default(true)
+  expires_at    DateTime?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+  restaurant    Restaurant @relation(fields: [restaurant_id], references: [id])
 
   @@index([restaurant_id])
   @@schema("food")
@@ -345,6 +476,14 @@ enum FoodOrderStatus {
 
   @@schema("food")
 }
+
+enum PromoDiscountType {
+  PERCENT
+  FLAT
+
+  @@schema("food")
+}
+
 
 // ─── Health vertical ──────────────────────────────────────────────────────────
 

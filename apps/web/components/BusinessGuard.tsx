@@ -1,27 +1,29 @@
 'use client';
 
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { hasBusinessRole, BUSINESS_TYPES, type BusinessRole } from '@/lib/businessRoles';
+import { BUSINESS_TYPES, type BusinessRole } from '@/lib/businessRoles';
+import { useBusinessRoles } from '@/hooks/useBusinessRoles';
 
 /**
- * Gates a business dashboard: if the signed-in user hasn't onboarded this
- * business type, send them to the onboarding form for it. Pairs with
- * ProtectedRoute (which handles auth) — this only checks the business role.
+ * Gates a business dashboard against the SERVER-known roles for this user.
+ * If the signed-in user doesn't own this business type, send them to the
+ * onboarding form. Pairs with ProtectedRoute (which handles auth) — this only
+ * checks the business role. Because the check is API-backed, a user's
+ * dashboards work on any device, not just the browser they onboarded in.
  */
 export function BusinessGuard({ role, children }: { role: BusinessRole; children: ReactNode }) {
   const router = useRouter();
-  const [checked, setChecked] = useState(false);
+  const { hasRole, isLoading } = useBusinessRoles();
+  const allowed = hasRole(role);
 
   useEffect(() => {
-    if (hasBusinessRole(role)) {
-      setChecked(true);
-    } else {
+    if (!isLoading && !allowed) {
       router.replace(`/business/${role}`);
     }
-  }, [role, router]);
+  }, [isLoading, allowed, role, router]);
 
-  if (!checked) {
+  if (isLoading || !allowed) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">

@@ -1,98 +1,89 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiClient } from '../src/api/client';
+import { colors } from '../src/theme/colors';
+import ModernInput from '../src/components/ModernInput';
+import GradientButton from '../src/components/GradientButton';
 
 export default function RegisterRestaurantScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    name: '',
-    address: '',
-    district_id: 'DIST-YABA-01', // Hardcoded default for MVP
-    cuisine_type: '',
-    phone: '',
+    name: '', address: '', district_id: 'DIST-YABA-01', cuisine_type: '', phone: '',
   });
 
   const handleSubmit = async () => {
     if (!formData.name || !formData.address) {
-      Alert.alert('Error', 'Please fill in the required fields (Name and Address).');
+      Alert.alert('Required', 'Please fill in Name and Address.');
       return;
     }
-
     try {
       setLoading(true);
-      await apiClient('/food/restaurants', {
-        method: 'POST',
-        body: JSON.stringify(formData),
-      });
-      
-      Alert.alert('Success', 'Restaurant registered successfully!', [
-        { text: 'OK', onPress: () => router.replace('/') }
+      await apiClient('/food/restaurants', { method: 'POST', body: JSON.stringify(formData) });
+      Alert.alert('Welcome! 🎉', 'Your restaurant is now live.', [
+        { text: 'Go to Dashboard', onPress: () => router.replace('/') },
       ]);
-    } catch (error: any) {
-      Alert.alert('Registration Failed', error.message || 'Something went wrong');
+    } catch (err: any) {
+      Alert.alert('Oops', err.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView className="flex-1 bg-white px-6 pt-6">
-      <Text className="text-2xl font-bold text-gray-900 mb-6">Restaurant Details</Text>
-
-      <View className="mb-4">
-        <Text className="text-gray-700 font-medium mb-1">Restaurant Name *</Text>
-        <TextInput
-          className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-base"
-          placeholder="e.g. Mama Put Yaba"
-          value={formData.name}
-          onChangeText={(text) => setFormData({ ...formData, name: text })}
-        />
+    <View className="flex-1 bg-[#F8F9FA]">
+      {/* ── Header ── */}
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#1A1D23', height: insets.top + 140 }]} />
+      <View style={{ paddingTop: insets.top + 20, paddingHorizontal: 24, paddingBottom: 32 }}>
+        <TouchableOpacity onPress={() => router.back()} className="mb-4">
+          <Text className="text-gray-400 text-sm font-medium">← Back</Text>
+        </TouchableOpacity>
+        <Text className="text-gray-400 text-sm font-medium">New Restaurant</Text>
+        <Text className="text-white text-2xl font-extrabold mt-1">Register Your Restaurant</Text>
+        <Text className="text-gray-400 text-sm mt-2">Fill in the details to get started</Text>
       </View>
 
-      <View className="mb-4">
-        <Text className="text-gray-700 font-medium mb-1">Physical Address *</Text>
-        <TextInput
-          className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-base"
-          placeholder="e.g. 12 Herbert Macaulay Way"
-          value={formData.address}
-          onChangeText={(text) => setFormData({ ...formData, address: text })}
-        />
-      </View>
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1 px-6" style={{ marginTop: -8 }}>
+        <View className="bg-white rounded-3xl p-6 mb-8" style={{ elevation: 4 }}>
+          <ModernInput
+            label="Restaurant Name"
+            required
+            placeholder="e.g. Mama Put Yaba"
+            value={formData.name}
+            onChangeText={(t) => setFormData({ ...formData, name: t })}
+          />
+          <ModernInput
+            label="Address"
+            required
+            placeholder="e.g. 12 Herbert Macaulay Way"
+            value={formData.address}
+            onChangeText={(t) => setFormData({ ...formData, address: t })}
+          />
+          <ModernInput
+            label="Phone Number"
+            placeholder="e.g. 08012345678"
+            keyboardType="phone-pad"
+            value={formData.phone}
+            onChangeText={(t) => setFormData({ ...formData, phone: t })}
+          />
+          <ModernInput
+            label="Primary Cuisine"
+            placeholder="e.g. Nigerian, Fast Food"
+            value={formData.cuisine_type}
+            onChangeText={(t) => setFormData({ ...formData, cuisine_type: t })}
+          />
+        </View>
 
-      <View className="mb-4">
-        <Text className="text-gray-700 font-medium mb-1">Phone Number</Text>
-        <TextInput
-          className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-base"
-          placeholder="e.g. 08012345678"
-          keyboardType="phone-pad"
-          value={formData.phone}
-          onChangeText={(text) => setFormData({ ...formData, phone: text })}
+        <GradientButton
+          title="Complete Registration"
+          onPress={handleSubmit}
+          loading={loading}
         />
-      </View>
-
-      <View className="mb-8">
-        <Text className="text-gray-700 font-medium mb-1">Primary Cuisine</Text>
-        <TextInput
-          className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-base"
-          placeholder="e.g. Nigerian, Fast Food"
-          value={formData.cuisine_type}
-          onChangeText={(text) => setFormData({ ...formData, cuisine_type: text })}
-        />
-      </View>
-
-      <Pressable 
-        onPress={handleSubmit}
-        disabled={loading}
-        className={`w-full py-4 rounded-xl items-center mb-8 ${loading ? 'bg-blue-400' : 'bg-blue-600'}`}
-      >
-        {loading ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : (
-          <Text className="text-white text-lg font-semibold">Complete Registration</Text>
-        )}
-      </Pressable>
-    </ScrollView>
+        <View className="h-8" />
+      </ScrollView>
+    </View>
   );
 }

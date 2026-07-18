@@ -51,12 +51,27 @@ export function addBusinessRole(role: BusinessRole): BusinessRole[] {
   const current = getBusinessRoles();
   if (current.includes(role)) return current;
   const next = [...current, role];
+  setBusinessRolesCache(next);
+  return next;
+}
+
+// Overwrite the local cache with the authoritative set from the server.
+export function setBusinessRolesCache(roles: BusinessRole[]): void {
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
+    window.localStorage.setItem(KEY, JSON.stringify(roles));
   } catch {
     /* storage disabled — non-fatal */
   }
-  return next;
+}
+
+export function clearBusinessRolesCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    /* non-fatal */
+  }
 }
 
 export function hasBusinessRole(role: BusinessRole): boolean {

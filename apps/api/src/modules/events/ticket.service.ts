@@ -19,7 +19,7 @@ export class TicketService {
   async purchaseTicket(buyerId: string, dto: PurchaseTicketDto): Promise<any> {
     const ticketType = await this.prisma.ticketType.findUnique({
       where: { id: dto.ticket_type_id },
-      include: { event: true },
+      include: { event: { include: { organiser: true } } },
     });
     if (!ticketType) throw new NotFoundException('Ticket type not found');
     if (!ticketType.event.is_published) throw new BadRequestException('Event is not published');
@@ -50,6 +50,15 @@ export class TicketService {
           price,
           `Ticket purchase: ${ticketType.event.title}`,
           { ticket_id: newTicket.id, event_id: ticketType.event_id },
+        );
+
+        const organiserWallet = await this.paymentsService.getWallet(ticketType.event.organiser.user_id);
+        const commission = price * 0.05; // 5% platform commission
+        await this.paymentsService.creditWallet(
+          organiserWallet.id,
+          price - commission,
+          `Ticket sold: ${ticketType.event.title}`,
+          { ticket_id: newTicket.id, event_id: ticketType.event_id, commission },
         );
       }
 

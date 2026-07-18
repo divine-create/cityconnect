@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useParams, useRouter, notFound } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -116,6 +117,7 @@ const FORMS: Record<BusinessRole, FormConfig> = {
 function OnboardingForm() {
   const params = useParams<{ type: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const type = params.type as BusinessRole;
 
   const [values, setValues] = useState<Record<string, string>>({});
@@ -139,11 +141,24 @@ function OnboardingForm() {
     setSubmitting(true);
     try {
       await config.submit(values);
-      addBusinessRole(type);
+      addBusinessRole(type); // optimistic cache so the dashboard guard passes instantly
+      queryClient.invalidateQueries({ queryKey: ['businessRoles'] }); // reconcile with server
       toast.success(`${meta.label} set up! Welcome aboard 🎉`);
       router.push(meta.dashboard);
-    } catch {
-      toast.error('Could not complete setup. You may have already registered this business.');
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const serverMsg = (err as { response?: { data?: { message?: string | string[] } } })?.response
+        ?.data?.message;
+      if (status === 409) {
+        // Already onboarded for this role — send them to the existing dashboard.
+        addBusinessRole(type);
+        queryClient.invalidateQueries({ queryKey: ['businessRoles'] });
+        toast(`You already have a ${meta.label.toLowerCase()} set up — opening your dashboard.`);
+        router.push(meta.dashboard);
+      } else {
+        const msg = Array.isArray(serverMsg) ? serverMsg.join(', ') : serverMsg;
+        toast.error(msg || 'Could not complete setup. Please check your details and try again.');
+      }
     } finally {
       setSubmitting(false);
     }

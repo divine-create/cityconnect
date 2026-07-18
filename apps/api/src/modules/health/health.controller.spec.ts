@@ -52,6 +52,7 @@ const mockClinicService = {
   addDoctor: jest.fn(),
   addAvailabilitySlot: jest.fn(),
   getClinicById: jest.fn(),
+  getClinicByUserId: jest.fn(),
 };
 
 const mockAppointmentService = {
@@ -158,6 +159,20 @@ describe('HealthController (integration)', () => {
         'user-1',
         expect.objectContaining({ name: 'Reddington Clinic' }),
       );
+    });
+
+    it('GET /api/v1/health/clinics/me returns the caller clinic', async () => {
+      mockClinicService.getClinicByUserId.mockResolvedValue({ id: 'clinic-1' });
+      await request(app.getHttpServer())
+        .get('/api/v1/health/clinics/me')
+        .set('Authorization', 'Bearer valid-token')
+        .expect(200)
+        .expect((res) => expect(res.body).toEqual({ id: 'clinic-1' }));
+      expect(mockClinicService.getClinicByUserId).toHaveBeenCalledWith('user-1');
+    });
+
+    it('GET /api/v1/health/clinics/me requires auth', async () => {
+      await request(app.getHttpServer()).get('/api/v1/health/clinics/me').expect(401);
     });
 
     it('returns 400 for missing required fields', async () => {

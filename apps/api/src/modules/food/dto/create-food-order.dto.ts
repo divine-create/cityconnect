@@ -30,4 +30,8 @@ export class CreateFoodOrderDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsString()
+  promo_code?: string;
 }

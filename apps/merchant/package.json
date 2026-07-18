@@ -13,6 +13,7 @@
   "dependencies": {
     "@cityconnect/types": "workspace:*",
     "@cityconnect/ui": "workspace:*",
+    "@expo/metro-runtime": "^56.0.14",
     "expo": "~51.0.0",
     "expo-router": "~3.5.0",
     "expo-status-bar": "~1.12.1",
@@ -21,7 +22,8 @@
     "react-dom": "18.2.0",
     "react-native": "0.74.1",
     "react-native-safe-area-context": "4.10.1",
-    "react-native-screens": "3.31.1"
+    "react-native-screens": "3.31.1",
+    "react-native-web": "^0.19.0"
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",

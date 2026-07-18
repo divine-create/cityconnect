@@ -127,50 +127,78 @@ export default function RestaurantPage() {
 
   if (loadingRestaurant) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-8">
-        <Skeleton className="mb-4 h-8 w-48" />
-        <Skeleton className="mb-6 h-44 w-full rounded-2xl" />
-        <div className="space-y-4">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
+      <div style={{ background: 'var(--cc-surface)', minHeight: '100vh' }}>
+        <div className="mx-auto max-w-3xl px-4 py-8">
+          <Skeleton className="mb-4 h-8 w-48" />
+          <Skeleton className="mb-6 h-48 w-full rounded-2xl" />
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+            ))}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <button onClick={() => router.back()} className="mb-4 flex items-center gap-1 text-sm text-gray-500 transition hover:text-[#0f9b58]">
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </button>
+    <div style={{ background: 'var(--cc-surface)', minHeight: '100vh' }}>
+      {/* Sub-header */}
+      <div style={{ background: 'var(--cc-card)', borderBottom: '1px solid var(--cc-border)' }} className="px-4 py-3">
+        <div className="mx-auto max-w-3xl">
+          <button
+            onClick={() => router.back()}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition"
+            style={{ color: 'var(--cc-text-secondary)', background: 'var(--cc-surface)' }}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to CitiEats
+          </button>
+        </div>
+      </div>
 
-      {/* Header */}
+      <div className="mx-auto max-w-3xl px-4 py-6">
+
+      {/* Restaurant header card */}
       {restaurant && (
-        <div className="mb-8 overflow-hidden rounded-2xl border bg-white shadow-sm">
-          {/* Cover */}
-          <div className="gradient-food relative flex h-44 items-center justify-center overflow-hidden">
-            <span className="text-6xl drop-shadow-sm">🍔</span>
-            <span className={`absolute right-4 top-4 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-              restaurant.is_open ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-            }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${restaurant.is_open ? 'bg-green-500' : 'bg-gray-400'}`} />
-              {restaurant.is_open ? 'Open' : 'Closed'}
+        <div className="mb-6 overflow-hidden rounded-2xl cc-card">
+          <div
+            className="relative flex h-44 items-center justify-center overflow-hidden"
+            style={{ background: 'linear-gradient(135deg, #fff7ed, #fed7aa)' }}
+          >
+            <span className="text-7xl drop-shadow-sm">🍔</span>
+            <span
+              className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm"
+              style={{
+                background: restaurant.is_open ? '#dcfce7' : '#f1f5f9',
+                color: restaurant.is_open ? '#15803d' : '#64748b',
+              }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: restaurant.is_open ? '#22c55e' : '#94a3b8' }}
+              />
+              {restaurant.is_open ? 'Open now' : 'Closed'}
             </span>
           </div>
 
-          <div className="p-6">
-            <h1 className="text-2xl font-bold text-[#1a1a2e]">{restaurant.name}</h1>
-            <p className="text-gray-500">{restaurant.cuisine_type}</p>
-            <div className="mt-3 flex items-center gap-4 text-sm text-gray-500">
-              {restaurant.avg_rating !== undefined && (
-                <span className="flex items-center gap-1 font-medium text-amber-600">
-                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+          <div className="p-5">
+            <h1 className="text-xl font-extrabold" style={{ color: 'var(--cc-text)' }}>
+              {restaurant.name}
+            </h1>
+            <p className="text-sm" style={{ color: 'var(--cc-text-secondary)' }}>
+              {restaurant.cuisine_type}
+            </p>
+            <div className="mt-3 flex items-center gap-4">
+              {restaurant.avg_rating !== undefined && Number(restaurant.avg_rating) > 0 && (
+                <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: '#fef3c7', color: '#b45309' }}>
+                  <Star className="h-3.5 w-3.5 fill-current" />
                   {Number(restaurant.avg_rating).toFixed(1)}
                 </span>
               )}
               {restaurant.prep_time_min !== undefined && (
-                <span className="flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
+                <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--cc-text-secondary)' }}>
+                  <Clock className="h-3.5 w-3.5" />
                   {restaurant.prep_time_min} min
                 </span>
               )}
@@ -181,21 +209,26 @@ export default function RestaurantPage() {
 
       {/* Menu */}
       {loadingMenu ? (
-        <div className="space-y-4">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)}
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+          ))}
         </div>
       ) : menu.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-white py-16 text-center">
+        <div
+          className="flex flex-col items-center justify-center rounded-2xl py-16 text-center"
+          style={{ background: 'var(--cc-card)', border: '1.5px dashed var(--cc-border)' }}
+        >
           <div className="mb-3 text-5xl">🍽️</div>
-          <p className="font-medium text-gray-900">No menu yet</p>
-          <p className="mt-1 text-sm text-gray-500">This restaurant hasn&apos;t added any dishes.</p>
+          <p className="font-semibold text-sm" style={{ color: 'var(--cc-text)' }}>No menu yet</p>
+          <p className="mt-1 text-sm" style={{ color: 'var(--cc-text-secondary)' }}>This restaurant hasn&apos;t added any dishes.</p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {categories.map((category) => (
             <div key={category}>
-              <h2 className="mb-3 text-lg font-semibold text-[#1a1a2e]">{category}</h2>
-              <div className="space-y-3">
+              <h2 className="mb-3 text-base font-bold" style={{ color: 'var(--cc-text)' }}>{category}</h2>
+              <div className="space-y-2">
                 {menu
                   .filter((item) => item.category === category)
                   .map((item) => {
@@ -203,7 +236,7 @@ export default function RestaurantPage() {
                     return (
                       <div
                         key={item.id}
-                        className={`flex items-center justify-between rounded-2xl border bg-white p-4 shadow-sm card-lift ${available ? '' : 'opacity-60'}`}
+                        className={`flex items-center justify-between rounded-xl p-4 transition cc-card ${available ? 'cc-card-hover' : 'opacity-60'}`}
                       >
                         {item.image_url && (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -214,27 +247,27 @@ export default function RestaurantPage() {
                           />
                         )}
                         <div className="flex-1 pr-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="font-medium text-[#1a1a2e]">{item.name}</p>
+                          <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                            <p className="font-semibold text-sm" style={{ color: 'var(--cc-text)' }}>{item.name}</p>
                             {item.is_popular && (
-                              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">🔥 Most ordered</span>
+                              <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: '#fef3c7', color: '#b45309' }}>🔥 Most ordered</span>
                             )}
                             {item.is_staff_pick && (
-                              <span className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">⭐ Staff pick</span>
+                              <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: '#ede9fe', color: '#6d28d9' }}>⭐ Staff pick</span>
                             )}
                             {!available && (
-                              <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">Sold out</span>
+                              <span className="rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ background: 'var(--cc-surface)', color: 'var(--cc-text-muted)' }}>Sold out</span>
                             )}
                           </div>
                           {item.description && (
-                            <p className="text-sm text-gray-500">{item.description}</p>
+                            <p className="text-xs" style={{ color: 'var(--cc-text-secondary)' }}>{item.description}</p>
                           )}
-                          <p className="mt-1 font-semibold text-[#0f9b58]">{formatCurrency(item.price)}</p>
+                          <p className="mt-1 text-sm font-bold" style={{ color: 'var(--cc-green)' }}>{formatCurrency(item.price)}</p>
                         </div>
                         <Button
                           size="sm"
                           variant="green"
-                          className="rounded-2xl active:scale-95"
+                          className="shrink-0 rounded-xl active:scale-95"
                           onClick={() => addToCart({ id: item.id, name: item.name, price: item.price })}
                           disabled={!available || !restaurant?.is_open}
                         >
@@ -251,8 +284,11 @@ export default function RestaurantPage() {
       )}
 
       {cart.length > 0 && (
-        <div className="fixed bottom-24 left-1/2 z-40 w-full max-w-sm -translate-x-1/2 rounded-2xl border bg-white px-4 py-3 shadow-lg">
-          <Label htmlFor="delivery-address" className="mb-1 block text-sm font-medium">
+        <div
+          className="fixed bottom-6 left-1/2 z-40 w-full max-w-sm -translate-x-1/2 rounded-2xl px-4 py-4 shadow-2xl"
+          style={{ background: 'var(--cc-card)', border: '1px solid var(--cc-border)' }}
+        >
+          <Label htmlFor="delivery-address" className="mb-1.5 block text-sm font-semibold" style={{ color: 'var(--cc-text)' }}>
             Delivery address
           </Label>
           {savedAddresses.length > 0 && (
@@ -262,11 +298,12 @@ export default function RestaurantPage() {
                   key={addr.address}
                   type="button"
                   onClick={() => selectAddress(addr)}
-                  className={`shrink-0 max-w-[200px] truncate rounded-full border px-3 py-1 text-xs transition ${
-                    deliveryAddress === addr.address
-                      ? 'border-[#0f9b58] bg-[#0f9b58]/10 text-[#0f9b58]'
-                      : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
-                  }`}
+                  className="shrink-0 max-w-[200px] truncate rounded-full border px-3 py-1 text-xs font-medium transition"
+                  style={{
+                    borderColor: deliveryAddress === addr.address ? 'var(--cc-green)' : 'var(--cc-border)',
+                    background: deliveryAddress === addr.address ? 'var(--cc-green-light)' : 'var(--cc-surface)',
+                    color: deliveryAddress === addr.address ? 'var(--cc-green-dark)' : 'var(--cc-text-secondary)',
+                  }}
                 >
                   {addr.address}
                 </button>
@@ -275,14 +312,16 @@ export default function RestaurantPage() {
           )}
           <Input
             id="delivery-address"
-            className="rounded-xl border-gray-200 focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"
+            className="rounded-xl"
+            style={{ borderColor: 'var(--cc-border)' }}
             placeholder="e.g. 12 Admiralty Way, Lekki Phase 1"
             value={deliveryAddress}
             onChange={(e) => setDeliveryAddress(e.target.value)}
           />
           <Input
-            className="mt-2 rounded-xl border-gray-200 text-sm focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10"
-            placeholder="Note for the rider (optional) — gate code, landmark…"
+            className="mt-2 rounded-xl text-sm"
+            style={{ borderColor: 'var(--cc-border)' }}
+            placeholder="Note for rider (optional) — gate code, landmark…"
             value={addressNote}
             onChange={(e) => setAddressNote(e.target.value)}
           />
@@ -296,6 +335,7 @@ export default function RestaurantPage() {
         onRemove={(id) => setCart((prev) => prev.filter((c) => c.id !== id))}
         onCheckout={handleCheckout}
       />
+      </div> {/* inner max-w-3xl */}
     </div>
   );
 }

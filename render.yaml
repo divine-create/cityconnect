@@ -1,0 +1,43 @@
+services:
+  # 1. API Service (NestJS)
+  - type: web
+    name: cityconnect-api
+    env: node
+    buildCommand: pnpm install && pnpm build --filter api
+    startCommand: pnpm --filter api start:prod
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cityconnect-db
+          property: connectionString
+      - key: PAYSTACK_SECRET_KEY
+        value: sk_test_placeholder_key_here
+      - key: JWT_SECRET
+        generateValue: true
+
+  # 2. Web Application (Next.js)
+  - type: web
+    name: cityconnect-web
+    env: node
+    buildCommand: pnpm install && pnpm build --filter web
+    startCommand: pnpm --filter web start
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://cityconnect-api.onrender.com/api/v1
+      - key: NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY
+        value: pk_test_placeholder_key_here
+
+  # 3. Admin Application (Next.js)
+  - type: web
+    name: cityconnect-admin
+    env: node
+    buildCommand: pnpm install && pnpm build --filter admin
+    startCommand: pnpm --filter admin start
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://cityconnect-api.onrender.com/api/v1
+
+databases:
+  - name: cityconnect-db
+    databaseName: cityconnect
+    user: cityconnect

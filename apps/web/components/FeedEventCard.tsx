@@ -15,8 +15,6 @@ import {
   AlertTriangle,
   Construction,
 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { FeedEvent } from '@/lib/api';
 import { timeAgo } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -25,120 +23,119 @@ interface FeedEventConfig {
   icon: React.ComponentType<{ className?: string }>;
   color: string;
   bgColor: string;
-  badgeVariant: 'green' | 'blue' | 'orange' | 'purple' | 'red' | 'teal' | 'gray';
+  accentColor: string;
   label: string;
 }
 
 const EVENT_CONFIG: Record<string, FeedEventConfig> = {
   STORE_NOW_OPEN: {
     icon: Store,
-    color: 'text-green-700',
-    bgColor: 'bg-green-50 border-green-200',
-    badgeVariant: 'green',
+    color: '#15803d',
+    bgColor: '#dcfce7',
+    accentColor: '#059669',
     label: 'Shop Open',
   },
   PRODUCT_BACK_IN_STOCK: {
     icon: Package,
-    color: 'text-green-700',
-    bgColor: 'bg-green-50 border-green-200',
-    badgeVariant: 'green',
+    color: '#15803d',
+    bgColor: '#dcfce7',
+    accentColor: '#059669',
     label: 'In Stock',
   },
   FLASH_SALE_STARTED: {
     icon: Tag,
-    color: 'text-orange-700',
-    bgColor: 'bg-orange-50 border-orange-200',
-    badgeVariant: 'orange',
+    color: '#c2410c',
+    bgColor: '#ffedd5',
+    accentColor: '#f97316',
     label: 'Flash Sale',
   },
   RESTAURANT_SPECIAL_TODAY: {
     icon: Utensils,
-    color: 'text-red-700',
-    bgColor: 'bg-red-50 border-red-200',
-    badgeVariant: 'red',
+    color: '#b91c1c',
+    bgColor: '#fee2e2',
+    accentColor: '#ef4444',
     label: 'Food Special',
   },
   FAST_DELIVERY_AVAILABLE: {
     icon: Truck,
-    color: 'text-teal-700',
-    bgColor: 'bg-teal-50 border-teal-200',
-    badgeVariant: 'teal',
+    color: '#0f766e',
+    bgColor: '#ccfbf1',
+    accentColor: '#14b8a6',
     label: 'Fast Delivery',
   },
   DOCTOR_SLOT_AVAILABLE: {
     icon: Stethoscope,
-    color: 'text-blue-700',
-    bgColor: 'bg-blue-50 border-blue-200',
-    badgeVariant: 'blue',
+    color: '#1d4ed8',
+    bgColor: '#dbeafe',
+    accentColor: '#3b82f6',
     label: 'Health',
   },
   PHARMACY_NOW_OPEN: {
     icon: Building2,
-    color: 'text-blue-700',
-    bgColor: 'bg-blue-50 border-blue-200',
-    badgeVariant: 'blue',
+    color: '#1d4ed8',
+    bgColor: '#dbeafe',
+    accentColor: '#3b82f6',
     label: 'Pharmacy',
   },
   PROPERTY_LISTED: {
     icon: Home,
-    color: 'text-purple-700',
-    bgColor: 'bg-purple-50 border-purple-200',
-    badgeVariant: 'purple',
+    color: '#6d28d9',
+    bgColor: '#ede9fe',
+    accentColor: '#8b5cf6',
     label: 'Housing',
   },
   EVENT_CREATED: {
     icon: Calendar,
-    color: 'text-orange-700',
-    bgColor: 'bg-orange-50 border-orange-200',
-    badgeVariant: 'orange',
+    color: '#b45309',
+    bgColor: '#fef3c7',
+    accentColor: '#f59e0b',
     label: 'Event',
   },
   EVENT_SELLING_FAST: {
     icon: Ticket,
-    color: 'text-orange-700',
-    bgColor: 'bg-orange-50 border-orange-200',
-    badgeVariant: 'orange',
+    color: '#b45309',
+    bgColor: '#fef3c7',
+    accentColor: '#f59e0b',
     label: 'Selling Fast',
   },
   AREA_DELIVERY_ACTIVE: {
     icon: Zap,
-    color: 'text-teal-700',
-    bgColor: 'bg-teal-50 border-teal-200',
-    badgeVariant: 'teal',
+    color: '#0f766e',
+    bgColor: '#ccfbf1',
+    accentColor: '#14b8a6',
     label: 'Delivery',
   },
   CITY_NOTICE: {
     icon: Bell,
-    color: 'text-gray-700',
-    bgColor: 'bg-gray-50 border-gray-200',
-    badgeVariant: 'gray',
+    color: '#374151',
+    bgColor: '#f3f4f6',
+    accentColor: '#6b7280',
     label: 'Notice',
   },
   POWER_OUTAGE: {
     icon: AlertTriangle,
-    color: 'text-red-700',
-    bgColor: 'bg-red-50 border-red-200',
-    badgeVariant: 'red',
-    label: 'Power',
+    color: '#b91c1c',
+    bgColor: '#fee2e2',
+    accentColor: '#ef4444',
+    label: 'Alert',
   },
   ROAD_CLOSURE: {
     icon: Construction,
-    color: 'text-gray-700',
-    bgColor: 'bg-gray-50 border-gray-200',
-    badgeVariant: 'gray',
+    color: '#374151',
+    bgColor: '#f3f4f6',
+    accentColor: '#6b7280',
     label: 'Traffic',
   },
 };
 
 const DEFAULT_CONFIG: FeedEventConfig = {
   icon: Bell,
-  color: 'text-gray-700',
-  bgColor: 'bg-gray-50 border-gray-200',
-  badgeVariant: 'gray',
+  color: '#374151',
+  bgColor: '#f3f4f6',
+  accentColor: '#6b7280',
   label: 'Update',
 };
 
-/** Extract a deep-link href from the event payload where one can be derived. */
 function getEventHref(event: FeedEvent): string | null {
   const payload = (event as FeedEvent & { payload?: Record<string, unknown> }).payload;
   if (!payload) return null;
@@ -182,44 +179,62 @@ export function FeedEventCard({ event, compact = false }: FeedEventCardProps) {
   const href = getEventHref(event);
 
   const cardContent = (
-    <Card
+    <div
       className={cn(
-        'h-full border transition-all duration-200',
-        config.bgColor,
-        href && 'cursor-pointer hover:-translate-y-1 hover:shadow-lg',
+        'group flex items-start gap-3 rounded-xl transition-all duration-200',
+        compact ? 'p-3' : 'p-4',
+        href && 'cursor-pointer hover:shadow-md hover:-translate-y-0.5',
       )}
+      style={{
+        background: 'var(--cc-card)',
+        border: '1px solid var(--cc-border)',
+      }}
     >
-      <CardContent className={cn('flex gap-3', compact ? 'p-4' : 'p-5')}>
-        <div
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-xl',
-            compact ? 'h-9 w-9' : 'h-11 w-11',
-            'bg-white shadow-sm',
-          )}
+      {/* Icon bubble */}
+      <div
+        className={cn(
+          'flex shrink-0 items-center justify-center rounded-xl transition-transform duration-200',
+          compact ? 'h-9 w-9' : 'h-11 w-11',
+          href && 'group-hover:scale-105',
+        )}
+        style={{ background: config.bgColor }}
+      >
+        <span style={{ color: config.accentColor, display: 'contents' }}>
+          <Icon className={cn(compact ? 'h-4 w-4' : 'h-5 w-5')} />
+        </span>
+      </div>
+
+      {/* Content */}
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex items-center gap-2">
+          <span
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+            style={{ background: config.bgColor, color: config.color }}
+          >
+            {config.label}
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--cc-text-muted)' }}>
+            {timeAgo(event.createdAt)}
+          </span>
+        </div>
+        <p
+          className={cn('font-semibold leading-tight', compact ? 'text-xs' : 'text-sm')}
+          style={{ color: 'var(--cc-text)' }}
         >
-          <Icon className={cn(compact ? 'h-4 w-4' : 'h-5 w-5', config.color)} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex items-center gap-2">
-            <Badge variant={config.badgeVariant} className="text-xs">
-              {config.label}
-            </Badge>
-            <span className="text-xs text-muted-foreground">{timeAgo(event.createdAt)}</span>
-          </div>
-          <p className={cn('font-semibold leading-tight text-gray-900', compact ? 'text-sm' : 'text-base')}>
-            {event.title}
+          {event.title}
+        </p>
+        {!compact && (
+          <p className="mt-1 text-xs line-clamp-2" style={{ color: 'var(--cc-text-secondary)' }}>
+            {event.body}
           </p>
-          {!compact && (
-            <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{event.body}</p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        )}
+      </div>
+    </div>
   );
 
   if (href) {
     return (
-      <Link href={href} className="block h-full">
+      <Link href={href} className="block">
         {cardContent}
       </Link>
     );

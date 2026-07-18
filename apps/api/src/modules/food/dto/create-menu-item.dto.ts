@@ -21,6 +21,10 @@ export class CreateMenuItemDto {
   category?: string;
 
   @IsOptional()
+  @IsString()
+  category_id?: string;
+
+  @IsOptional()
   @IsBoolean()
   is_available?: boolean;
 

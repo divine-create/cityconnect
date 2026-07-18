@@ -50,13 +50,14 @@ export default function MerchantPage() {
       return;
     }
     try {
-      await commerceApi.placeOrder(
+      const order = await commerceApi.placeOrder(
         id,
         cart.map((i) => ({ product_id: i.id, quantity: i.quantity })),
         deliveryAddress.trim(),
       );
       toast.success('Order placed!');
       setCart([]);
+      router.push(`/shops/order/${order.id}`);
     } catch { toast.error('Failed to place order.'); }
   };
 

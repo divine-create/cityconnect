@@ -14,6 +14,7 @@ import { DispatchBus } from '../../platform/dispatch-bus';
 import { CreateFoodOrderDto } from './dto/create-food-order.dto';
 import { UpdateFoodOrderStatusDto } from './dto/update-food-order-status.dto';
 import { RateRestaurantDto } from './dto/rate-restaurant.dto';
+import { PromoService } from './promo.service';
 
 const DELIVERY_FEE = 500;
 
@@ -26,6 +27,7 @@ export class FoodOrderService {
     private readonly paymentsService: PaymentsService,
     private readonly eventBus: EventBus,
     private readonly dispatchBus: DispatchBus,
+    private readonly promoService: PromoService,
   ) {}
 
   async createFoodOrder(customerId: string, dto: CreateFoodOrderDto): Promise<FoodOrder & { items: any[] }> {
@@ -64,8 +66,27 @@ export class FoodOrderService {
       return { menu_item_id: item.menu_item_id, quantity: item.quantity, unit_price: unitPrice, subtotal: lineTotal, notes: item.notes };
     });
 
+    // Apply promo code if provided
+    let discountAmount = new Prisma.Decimal(0);
+    let promoCodeId: string | null = null;
+
+    if (dto.promo_code) {
+      const promoResult = await this.promoService.validatePromo(
+        dto.restaurant_id,
+        dto.promo_code,
+        subtotal.toNumber(),
+      );
+      discountAmount = new Prisma.Decimal(promoResult.discount_amount);
+      promoCodeId = promoResult.promo_code_id;
+    }
+
     const deliveryFee = new Prisma.Decimal(DELIVERY_FEE);
-    const total = subtotal.add(deliveryFee);
+    const total = subtotal.sub(discountAmount).add(deliveryFee);
+
+    // Ensure total doesn't go below 0
+    if (total.lt(0)) {
+      throw new BadRequestException('Discount exceeds order total');
+    }
 
     const wallet = await this.paymentsService.getWallet(customerId);
     if (new Prisma.Decimal(wallet.balance.toString()).lt(total)) {
@@ -79,6 +100,8 @@ export class FoodOrderService {
           customer_id: customerId,
           total_amount: total,
           delivery_fee: deliveryFee,
+          discount_amount: discountAmount,
+          promo_code_id: promoCodeId,
           delivery_address: dto.delivery_address,
           notes: dto.notes,
           estimated_time: restaurant.prep_time_min,
@@ -94,6 +117,25 @@ export class FoodOrderService {
         },
         include: { items: true },
       });
+
+      // Create initial order update
+      await tx.orderUpdate.create({
+        data: {
+          order_id: newOrder.id,
+          status: 'PENDING',
+          note: 'Order placed',
+          created_by: customerId,
+        },
+      });
+
+      // Increment promo usage
+      if (promoCodeId) {
+        await tx.promoCode.update({
+          where: { id: promoCodeId },
+          data: { used_count: { increment: 1 } },
+        });
+      }
+
       return newOrder;
     });
 
@@ -164,12 +206,26 @@ export class FoodOrderService {
 
     const isCancelling = dto.status === FoodOrderStatus.CANCELLED;
 
-    const updated = await this.prisma.foodOrder.update({
-      where: { id: orderId },
-      data: {
-        status: dto.status,
-        ...(isCancelling && { cancel_reason: dto.reason ?? 'Rejected by restaurant' }),
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const orderUpdate = await tx.foodOrder.update({
+        where: { id: orderId },
+        data: {
+          status: dto.status,
+          ...(isCancelling && { cancel_reason: dto.reason ?? 'Rejected by restaurant' }),
+        },
+      });
+
+      // Log the status update
+      await tx.orderUpdate.create({
+        data: {
+          order_id: orderId,
+          status: dto.status,
+          note: dto.reason,
+          created_by: restaurantUserId,
+        },
+      });
+
+      return orderUpdate;
     });
 
     // Refund the customer when a paid order is rejected/cancelled by the restaurant.
@@ -233,9 +289,19 @@ export class FoodOrderService {
     const order = await this.prisma.foodOrder.findUnique({ where: { id: orderId } });
     if (!order || order.status === FoodOrderStatus.DELIVERED) return;
 
-    await this.prisma.foodOrder.update({
-      where: { id: orderId },
-      data: { status: FoodOrderStatus.DELIVERED },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.foodOrder.update({
+        where: { id: orderId },
+        data: { status: FoodOrderStatus.DELIVERED },
+      });
+
+      await tx.orderUpdate.create({
+        data: {
+          order_id: orderId,
+          status: 'DELIVERED',
+          note: 'Order delivered by rider',
+        },
+      });
     });
 
     const restaurant = await this.prisma.restaurant.findUnique({ where: { id: order.restaurant_id } });
@@ -243,12 +309,23 @@ export class FoodOrderService {
 
     try {
       const restaurantWallet = await this.paymentsService.getWallet(restaurant.user_id);
-      await this.paymentsService.creditWallet(
-        restaurantWallet.id,
-        order.total_amount.toNumber(),
-        `Food order payout: ${orderId}`,
-        { order_id: orderId },
-      );
+      
+      const total = new Prisma.Decimal(order.total_amount.toString());
+      const deliveryFee = new Prisma.Decimal(order.delivery_fee.toString());
+      const discount = new Prisma.Decimal(order.discount_amount.toString());
+      
+      const subtotal = total.sub(deliveryFee).add(discount);
+      const commission = subtotal.mul(0.10); // 10% platform commission
+      const merchantPayout = subtotal.sub(discount).sub(commission);
+
+      if (merchantPayout.toNumber() > 0) {
+        await this.paymentsService.creditWallet(
+          restaurantWallet.id,
+          merchantPayout.toNumber(),
+          `Food order payout (less 10% commission): ${orderId}`,
+          { order_id: orderId, commission: commission.toNumber() },
+        );
+      }
     } catch (err) {
       this.logger.error(`Restaurant credit failed for order ${orderId}: ${err}`);
     }
@@ -270,6 +347,60 @@ export class FoodOrderService {
       },
       include: { items: { include: { menu_item: true } } },
       orderBy: { created_at: 'desc' },
+    });
+  }
+
+  /** Paginated order history for the restaurant */
+  async getRestaurantOrderHistory(
+    restaurantId: string,
+    opts: { page?: number; limit?: number; from?: string; to?: string } = {},
+  ) {
+    const page = opts.page ?? 1;
+    const limit = Math.min(opts.limit ?? 20, 50);
+    const skip = (page - 1) * limit;
+
+    const where: any = {
+      restaurant_id: restaurantId,
+      status: { in: ['DELIVERED', 'CANCELLED'] },
+    };
+
+    if (opts.from || opts.to) {
+      where.created_at = {};
+      if (opts.from) where.created_at.gte = new Date(opts.from);
+      if (opts.to) where.created_at.lte = new Date(opts.to);
+    }
+
+    const [orders, total] = await Promise.all([
+      this.prisma.foodOrder.findMany({
+        where,
+        include: { items: { include: { menu_item: true } } },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.foodOrder.count({ where }),
+    ]);
+
+    return {
+      data: orders,
+      meta: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /** Get order with its update history */
+  async getOrderWithUpdates(orderId: string) {
+    return this.prisma.foodOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        items: { include: { menu_item: true } },
+        restaurant: { select: { id: true, name: true, phone: true, address: true } },
+        updates: { orderBy: { created_at: 'asc' } },
+      },
     });
   }
 }

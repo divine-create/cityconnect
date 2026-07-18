@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { HousingListings } from '@/components/HousingListings';
 import type { Property } from '@/lib/api';
 
@@ -21,9 +22,14 @@ export default async function HousingPage() {
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-[#1a1a2e]">🏠 Housing</h1>
-        <p className="text-muted-foreground">Find your next home in Yaba</p>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1a1a2e]">🏠 Housing</h1>
+          <p className="text-muted-foreground">Find your next home in Yaba</p>
+        </div>
+        <Link href="/housing/enquiries" className="inline-flex h-10 items-center justify-center rounded-xl bg-purple-50 px-4 text-sm font-medium text-purple-700 transition-colors hover:bg-purple-100">
+          My Enquiries
+        </Link>
       </div>
       <HousingListings initialData={properties} />
     </div>

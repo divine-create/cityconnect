@@ -326,6 +326,7 @@ export const healthApi = {
     apiClient.get<Appointment[]>('/health/appointments/my').then((r) => r.data),
   registerClinic: (data: { name: string; type?: string; address: string; district_id: string }) =>
     apiClient.post<Clinic>('/health/clinics', data).then((r) => r.data),
+  getMyClinic: () => apiClient.get<Clinic>('/health/clinics/me').then((r) => r.data),
 };
 
 // ─── Commerce ─────────────────────────────────────────────────────────────────
@@ -490,6 +491,7 @@ export const housingApi = {
       .then((r) => r.data),
   registerLandlord: (data: { business_name?: string }) =>
     apiClient.post('/housing/landlords', data).then((r) => r.data),
+  getMyLandlord: () => apiClient.get('/housing/landlords/me').then((r) => r.data),
 };
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -564,6 +566,7 @@ export const eventsApi = {
     apiClient.get<Ticket[]>(`/events/${eventId}/attendees`).then((r) => r.data),
   registerOrganiser: (data: { name: string; bio?: string }) =>
     apiClient.post('/events/organisers', data).then((r) => r.data),
+  getMyOrganiser: () => apiClient.get('/events/organisers/me').then((r) => r.data),
 };
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
@@ -671,4 +674,5 @@ export const deliveryApi = {
   getJobById: (jobId: string) => apiClient.get<DeliveryJob>(`/delivery/jobs/${jobId}`).then((r) => r.data),
   registerRider: (data: { name: string; phone: string; vehicle_type?: string; district_id: string }) =>
     apiClient.post('/delivery/riders/register', data).then((r) => r.data),
+  getMyRider: () => apiClient.get('/delivery/riders/me').then((r) => r.data),
 };

@@ -198,4 +198,20 @@ describe('HousingController (integration)', () => {
       .send({ tenancy_id: 'ten-1', month: '2026-06' })
       .expect(400);
   });
+
+  it('GET /api/v1/housing/landlords/me returns the caller landlord', async () => {
+    mockLandlordService.getLandlordByUserId.mockResolvedValue({ id: 'll-1' });
+    await request(app.getHttpServer())
+      .get('/api/v1/housing/landlords/me')
+      .set('Authorization', 'Bearer valid-token')
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toEqual({ id: 'll-1' });
+      });
+    expect(mockLandlordService.getLandlordByUserId).toHaveBeenCalledWith('user-1');
+  });
+
+  it('GET /api/v1/housing/landlords/me requires auth', async () => {
+    await request(app.getHttpServer()).get('/api/v1/housing/landlords/me').expect(403);
+  });
 });

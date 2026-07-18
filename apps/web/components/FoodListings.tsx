@@ -2,11 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Search, Sparkles, Loader2 } from 'lucide-react';
+import { Search, Sparkles, Loader2, SlidersHorizontal } from 'lucide-react';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { foodApi, type Restaurant } from '@/lib/api';
 
 const CUISINES = ['Nigerian', 'Chinese', 'Continental', 'Fast Food', 'Grill', 'Seafood'];
+
+const CUISINE_EMOJI: Record<string, string> = {
+  Nigerian: '🍲',
+  Chinese: '🥢',
+  Continental: '🍽️',
+  'Fast Food': '🍔',
+  Grill: '🔥',
+  Seafood: '🦞',
+};
 
 type SortKey = 'recommended' | 'rating' | 'fastest';
 const SORTS: { key: SortKey; label: string }[] = [
@@ -34,14 +43,11 @@ export function FoodListings({
   const [newOnly, setNewOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('recommended');
 
-  // Debounce the search term so dish-name lookups don't fire on every keystroke.
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(t);
   }, [search]);
 
-  // A single selected cuisine can be pushed to the server; multi-select is
-  // refined client-side on top of the result set.
   const serverCuisine = cuisines.length === 1 ? cuisines[0] : undefined;
 
   const { data = initialData, isFetching } = useQuery({
@@ -49,6 +55,8 @@ export function FoodListings({
     queryFn: () => foodApi.getRestaurants({ search: debounced || undefined, cuisine: serverCuisine }),
     initialData: !debounced && !serverCuisine ? initialData : undefined,
     placeholderData: keepPreviousData,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const filtered = data
@@ -73,48 +81,61 @@ export function FoodListings({
   const toggleCuisine = (c: string) =>
     setCuisines((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
 
-  const chip = (active: boolean) =>
-    `flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-      active
-        ? 'bg-[#0f9b58]/10 text-[#0f9b58] ring-1 ring-[#0f9b58]/30'
-        : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
-    }`;
-
   return (
     <div>
-      {/* Stats */}
-      <div className="mb-6 flex items-center gap-4 text-sm text-gray-500">
-        <span><strong className="text-gray-900">{data.length}</strong> restaurants</span>
-        <span className="h-1 w-1 rounded-full bg-gray-300" />
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-green-500" />
-          <strong className="text-gray-900">{openCount}</strong> open now
-        </span>
-      </div>
-
-      {/* Search */}
-      <div className="relative mb-4">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <input
-          className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-sm shadow-sm outline-none transition focus:border-[#0f9b58] focus:ring-2 focus:ring-[#0f9b58]/10 placeholder:text-gray-400"
-          placeholder="Search restaurants, cuisines or a dish (e.g. jollof)…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      {/* Stats row */}
+      <div className="mb-5 flex items-center gap-3">
+        <div
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
+          style={{ background: 'var(--cc-card)', border: '1px solid var(--cc-border)' }}
+        >
+          <span className="font-bold" style={{ color: 'var(--cc-text)' }}>{data.length}</span>
+          <span style={{ color: 'var(--cc-text-secondary)' }}>restaurants</span>
+        </div>
+        <div
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
+          style={{ background: '#dcfce7', border: '1px solid #bbf7d0' }}
+        >
+          <span className="status-live inline-block" />
+          <span className="font-bold" style={{ color: '#15803d' }}>{openCount}</span>
+          <span style={{ color: '#15803d' }}>open now</span>
+        </div>
         {isFetching && (
-          <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-300" />
+          <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--cc-text-muted)' }} />
         )}
       </div>
 
-      {/* Cuisine filters (multi-select) */}
+      {/* Search bar */}
+      <div className="relative mb-4">
+        <Search
+          className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+          style={{ color: 'var(--cc-text-muted)' }}
+        />
+        <input
+          className="h-11 w-full rounded-xl pl-11 pr-10 text-sm outline-none transition"
+          style={{
+            background: 'var(--cc-card)',
+            border: '1.5px solid var(--cc-border)',
+            color: 'var(--cc-text)',
+          }}
+          placeholder="Search restaurants, cuisines or a dish (e.g. jollof)…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onFocus={(e) => (e.currentTarget.style.borderColor = 'var(--cc-green)')}
+          onBlur={(e) => (e.currentTarget.style.borderColor = 'var(--cc-border)')}
+        />
+      </div>
+
+      {/* Cuisine chips */}
       <div className="mb-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
         <button
           onClick={() => setCuisines([])}
-          className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+          className="cc-chip shrink-0"
+          style={
             cuisines.length === 0
-              ? 'bg-[#1a1a2e] text-white shadow-md'
-              : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-          }`}
+              ? { background: 'var(--cc-green)', color: 'white', borderColor: 'var(--cc-green)' }
+              : {}
+          }
         >
           All
         </button>
@@ -122,58 +143,97 @@ export function FoodListings({
           <button
             key={c}
             onClick={() => toggleCuisine(c)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+            className="cc-chip shrink-0"
+            style={
               cuisines.includes(c)
-                ? 'bg-[#1a1a2e] text-white shadow-md'
-                : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-            }`}
+                ? { background: 'var(--cc-green)', color: 'white', borderColor: 'var(--cc-green)' }
+                : {}
+            }
           >
-            {c}
+            {CUISINE_EMOJI[c] ?? '🍴'} {c}
           </button>
         ))}
       </div>
 
       {/* Quick filters + sort */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <button onClick={() => setOpenOnly((v) => !v)} className={chip(openOnly)}>
-          <span className={`h-2 w-2 rounded-full ${openOnly ? 'bg-green-500' : 'bg-gray-300'}`} />
-          Open now
-        </button>
-        <button onClick={() => setTopRatedOnly((v) => !v)} className={chip(topRatedOnly)}>
-          ⭐ Top rated
-        </button>
-        <button onClick={() => setNewOnly((v) => !v)} className={chip(newOnly)}>
-          <Sparkles className="h-3.5 w-3.5" />
-          New on CitiEats
-        </button>
-        <span className="mx-1 h-4 w-px bg-gray-200" />
-        {SORTS.map((s) => (
+        <div
+          className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs"
+          style={{ background: 'var(--cc-card)', border: '1px solid var(--cc-border)' }}
+        >
+          <SlidersHorizontal className="ml-2 h-3 w-3" style={{ color: 'var(--cc-text-muted)' }} />
           <button
-            key={s.key}
-            onClick={() => setSort(s.key)}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-              sort === s.key
-                ? 'bg-[#0f9b58]/10 text-[#0f9b58] ring-1 ring-[#0f9b58]/30'
-                : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
-            }`}
+            onClick={() => setOpenOnly((v) => !v)}
+            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition"
+            style={openOnly ? { background: 'var(--cc-green)', color: 'white' } : { color: 'var(--cc-text-secondary)' }}
           >
-            {s.label}
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ background: openOnly ? 'rgba(255,255,255,0.8)' : '#22c55e' }}
+            />
+            Open now
           </button>
-        ))}
+          <button
+            onClick={() => setTopRatedOnly((v) => !v)}
+            className="rounded-full px-3 py-1 text-xs font-medium transition"
+            style={topRatedOnly ? { background: 'var(--cc-green)', color: 'white' } : { color: 'var(--cc-text-secondary)' }}
+          >
+            ⭐ Top rated
+          </button>
+          <button
+            onClick={() => setNewOnly((v) => !v)}
+            className="flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition mr-1"
+            style={newOnly ? { background: 'var(--cc-green)', color: 'white' } : { color: 'var(--cc-text-secondary)' }}
+          >
+            <Sparkles className="h-3 w-3" /> New
+          </button>
+        </div>
+
+        <div
+          className="flex items-center rounded-full px-1 py-1"
+          style={{ background: 'var(--cc-card)', border: '1px solid var(--cc-border)' }}
+        >
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => setSort(s.key)}
+              className="rounded-full px-3 py-1 text-xs font-medium transition"
+              style={
+                sort === s.key
+                  ? { background: 'var(--cc-green)', color: 'white' }
+                  : { color: 'var(--cc-text-secondary)' }
+              }
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Results */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed bg-white py-20 text-center">
-          <div className="mb-3 text-5xl">🍽️</div>
-          <p className="font-medium text-gray-900">No restaurants found</p>
-          <p className="mt-1 text-sm text-gray-500">
+        <div
+          className="flex flex-col items-center justify-center rounded-2xl py-20 text-center"
+          style={{ background: 'var(--cc-card)', border: '1.5px dashed var(--cc-border)' }}
+        >
+          <div
+            className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl text-3xl"
+            style={{ background: 'var(--cc-surface)' }}
+          >
+            🍽️
+          </div>
+          <p className="font-semibold text-sm" style={{ color: 'var(--cc-text)' }}>
+            No restaurants found
+          </p>
+          <p className="mt-1 text-sm" style={{ color: 'var(--cc-text-secondary)' }}>
             {debounced ? `No results for "${debounced}"` : 'Try a different filter'}
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((r) => <RestaurantCard key={r.id} restaurant={r} isNew={isNew(r)} />)}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((r) => (
+            <RestaurantCard key={r.id} restaurant={r} isNew={isNew(r)} />
+          ))}
         </div>
       )}
     </div>

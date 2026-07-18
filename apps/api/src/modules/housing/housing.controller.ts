@@ -44,6 +44,11 @@ export class HousingController {
 
   // NOTE: static routes before parameterized /:id to prevent shadowing
 
+  @Get('landlords/me')
+  async getMyLandlord(@CurrentUser() user: User) {
+    return this.landlordService.getLandlordByUserId(user.id);
+  }
+
   @Get('properties/mine')
   async getLandlordProperties(@CurrentUser() user: User) {
     return this.propertyService.getLandlordProperties(user.id);

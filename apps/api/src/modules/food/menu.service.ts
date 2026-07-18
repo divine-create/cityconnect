@@ -19,7 +19,10 @@ export class MenuService {
         price: dto.price,
         image_url: dto.image_url,
         category: dto.category,
+        category_id: dto.category_id,
         is_available: dto.is_available ?? true,
+        is_staff_pick: dto.is_staff_pick ?? false,
+        sort_order: dto.sort_order ?? 0,
       },
     });
   }
@@ -40,11 +43,43 @@ export class MenuService {
         ...(dto.price !== undefined && { price: dto.price }),
         ...(dto.image_url !== undefined && { image_url: dto.image_url }),
         ...(dto.category !== undefined && { category: dto.category }),
+        ...(dto.category_id !== undefined && { category_id: dto.category_id }),
         ...(dto.is_available !== undefined && { is_available: dto.is_available }),
         ...(dto.is_staff_pick !== undefined && { is_staff_pick: dto.is_staff_pick }),
         ...(dto.sort_order !== undefined && { sort_order: dto.sort_order }),
       },
     });
+  }
+
+  /** Toggle item availability ("86 an item") */
+  async toggleAvailability(userId: string, itemId: string, isAvailable: boolean): Promise<MenuItem> {
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { user_id: userId } });
+    if (!restaurant) throw new NotFoundException('Restaurant not found');
+
+    const item = await this.prisma.menuItem.findUnique({ where: { id: itemId } });
+    if (!item) throw new NotFoundException('Menu item not found');
+    if (item.restaurant_id !== restaurant.id) throw new ForbiddenException('Item does not belong to your restaurant');
+
+    return this.prisma.menuItem.update({
+      where: { id: itemId },
+      data: { is_available: isAvailable },
+    });
+  }
+
+  /** Bulk toggle availability for multiple items */
+  async bulkToggleAvailability(userId: string, itemIds: string[], isAvailable: boolean): Promise<{ count: number }> {
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { user_id: userId } });
+    if (!restaurant) throw new NotFoundException('Restaurant not found');
+
+    const result = await this.prisma.menuItem.updateMany({
+      where: {
+        id: { in: itemIds },
+        restaurant_id: restaurant.id,
+      },
+      data: { is_available: isAvailable },
+    });
+
+    return { count: result.count };
   }
 
   // Persist a new display order for the operator's menu (drag/reorder).
@@ -81,13 +116,14 @@ export class MenuService {
   }
 
   // Operator view: all live items including those 86'd (unavailable), but not deleted.
-  async getOwnMenu(userId: string): Promise<MenuItem[]> {
+  async getOwnMenu(userId: string) {
     const restaurant = await this.prisma.restaurant.findUnique({ where: { user_id: userId } });
     if (!restaurant) throw new NotFoundException('Restaurant not found');
 
     return this.prisma.menuItem.findMany({
       where: { restaurant_id: restaurant.id, is_active: true },
       orderBy: [{ sort_order: 'asc' }, { category: 'asc' }, { name: 'asc' }],
+      include: { menuCategory: { select: { id: true, name: true } } },
     });
   }
 

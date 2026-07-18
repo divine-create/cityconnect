@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { authApi, VerifyOtpResponse } from '@/lib/api';
 import { saveToken, saveRefreshToken, clearTokens, isAuthenticated, getToken } from '@/lib/auth';
+import { clearBusinessRolesCache } from '@/lib/businessRoles';
 
 interface User {
   id: string;
@@ -76,6 +77,8 @@ export function useAuth(): UseAuthReturn {
   const logout = useCallback(() => {
     clearTokens();
     localStorage.removeItem('cc_user');
+    // Drop the cached business-role list so the next user doesn't inherit it.
+    clearBusinessRolesCache();
     setUser(null);
     router.push('/auth');
   }, [router]);
