@@ -20,9 +20,10 @@ COPY --from=builder /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/apps/api/package.json ./apps/api/
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
+COPY --from=builder /app/apps/api/start.sh ./apps/api/start.sh
 
 WORKDIR /app/apps/api
-# Prisma client is already generated in builder and copied via node_modules
+RUN chmod +x start.sh
 
 EXPOSE 8080
-CMD ["node", "dist/main"]
+CMD ["sh", "start.sh"]
