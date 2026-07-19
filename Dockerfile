@@ -24,5 +24,5 @@ COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 WORKDIR /app/apps/api
 # Prisma client is already generated in builder and copied via node_modules
 
-EXPOSE 3000
-CMD ["npm", "run", "start:prod"]
+EXPOSE 8080
+CMD ["node", "dist/main"]

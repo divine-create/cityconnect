@@ -25,6 +25,8 @@ import { AdminModule } from './modules/admin/admin.module';
       useFactory: (config: ConfigService) => ({
         connection: {
           url: config.get<string>('REDIS_URL') ?? 'redis://localhost:6379',
+          lazyConnect: true,
+          enableOfflineQueue: false,
         },
       }),
     }),
