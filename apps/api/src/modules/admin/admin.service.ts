@@ -9,9 +9,7 @@ export class AdminService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const activeRiders = await this.prisma.rider.count({
-      where: { is_online: true },
-    });
+    const activeRiders = 0; // Removed Rider model for MVP
 
     const [foodOrders, commerceOrders] = await Promise.all([
       this.prisma.foodOrder.findMany({
@@ -44,12 +42,12 @@ export class AdminService {
       this.prisma.foodOrder.findMany({
         orderBy: { created_at: 'desc' },
         take: 50,
-        include: { restaurant: true, customer: true }
+        include: { restaurant: true }
       }),
       this.prisma.order.findMany({
         orderBy: { created_at: 'desc' },
         take: 50,
-        include: { merchant: true, customer: true }
+        include: { merchant: true }
       }),
     ]);
 
@@ -57,7 +55,7 @@ export class AdminService {
       id: o.id,
       vertical: 'CitiEats',
       merchant_name: o.restaurant.name,
-      customer_phone: o.customer.phone,
+      customer_phone: o.customer_id.substring(0, 8) + '...',
       total_amount: o.total_amount,
       status: o.status,
       created_at: o.created_at,
@@ -67,7 +65,7 @@ export class AdminService {
       id: o.id,
       vertical: 'CitiMarket',
       merchant_name: o.merchant.name,
-      customer_phone: o.customer.phone,
+      customer_phone: o.buyer_id.substring(0, 8) + '...',
       total_amount: o.total_amount,
       status: o.status,
       created_at: o.created_at,
