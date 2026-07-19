@@ -26,7 +26,7 @@ async function bootstrap() {
   app.enableCors();
   app.useWebSocketAdapter(new IoAdapter(app));
 
-  const port = process.env.API_PORT || 3000;
+  const port = process.env.PORT || process.env.API_PORT || 3000;
   await app.listen(port);
   console.log(`CityConnect API running on http://localhost:${port}/api/v1`);
 }
