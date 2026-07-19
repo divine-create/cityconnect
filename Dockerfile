@@ -7,7 +7,7 @@ WORKDIR /app
 COPY . .
 RUN apt-get update -y && apt-get install -y openssl
 RUN pnpm install --frozen-lockfile
-RUN cd apps/api && npx prisma generate
+RUN cd apps/api && npx prisma@5.22.0 generate
 RUN pnpm --filter api build
 FROM node:20-slim AS runner
 WORKDIR /app
@@ -23,7 +23,7 @@ COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 
 WORKDIR /app/apps/api
 # Generate Prisma Client
-RUN npx prisma generate
+RUN npx prisma@5.22.0 generate
 
 EXPOSE 3000
 CMD ["npm", "run", "start:prod"]
