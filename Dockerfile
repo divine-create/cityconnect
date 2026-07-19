@@ -5,11 +5,13 @@ RUN corepack enable
 
 WORKDIR /app
 COPY . .
+RUN apt-get update -y && apt-get install -y openssl
 RUN pnpm install --frozen-lockfile
+RUN cd apps/api && npx prisma generate
 RUN pnpm --filter api build
-
 FROM node:20-slim AS runner
 WORKDIR /app
+RUN apt-get update -y && apt-get install -y openssl
 
 # Copy necessary files from builder
 COPY --from=builder /app/node_modules ./node_modules
