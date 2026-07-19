@@ -22,8 +22,7 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 
 WORKDIR /app/apps/api
-# Generate Prisma Client
-RUN npx prisma@5.22.0 generate
+# Prisma client is already generated in builder and copied via node_modules
 
 EXPOSE 3000
 CMD ["npm", "run", "start:prod"]
