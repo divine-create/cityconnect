@@ -329,19 +329,13 @@ import {
   CANONICAL_ECOMMERCE_CATEGORIES,
 } from '@/lib/taxonomy/retail-categorizer';
 import { isTestOrDemoOrganization, isTestOrDemoProduct } from '@/lib/storefront-filter';
+import { SharedFeedCache } from '@/lib/market-feed-cache';
 
 // High-speed In-Memory Feed Cache (60s TTL)
-const marketFeedCache = new Map<string, { data: any; timestamp: number }>();
-const MARKET_FEED_CACHE_TTL = 60 * 1000;
+const marketFeedCache = new SharedFeedCache<any>(60 * 1000);
 
 export async function clearMarketFeedCache(citySlug?: string) {
-  if (citySlug) {
-    for (const key of marketFeedCache.keys()) {
-      if (key.includes(citySlug)) marketFeedCache.delete(key);
-    }
-  } else {
-    marketFeedCache.clear();
-  }
+  marketFeedCache.clear(citySlug);
 }
 
 export async function getCityMartProducts(citySlug?: string, cat: string = 'All') {
@@ -476,12 +470,26 @@ export async function getCityMartStores(citySlug?: string, preloadedProducts?: a
 }
 
 export async function getCityMarketFeed(citySlug?: string, activeAisle: string = 'All') {
-  const cacheKey = `${citySlug || 'default'}-${activeAisle}`;
-  const hit = marketFeedCache.get(cacheKey);
-  if (hit && Date.now() - hit.timestamp < MARKET_FEED_CACHE_TTL) {
-    return hit.data;
-  }
+  return marketFeedCache.get(
+    `${citySlug || 'default'}-${activeAisle}`,
+    () => loadSharedMarketFeed(citySlug, activeAisle),
+    async () => ({ defaultAddress: await getMyDefaultAddress() }),
+  );
+}
 
+async function getMyDefaultAddress(): Promise<string | null> {
+  const session = await getServerSession(authOptions).catch(() => null);
+  if (!session?.user?.personId) return null;
+  try {
+    const profile = await db.orm.public.ResidentProfile.where({ personId: session.user.personId }).all().first();
+    return profile?.defaultDeliveryAddress ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cached and shared by every visitor: never add anything about the signed-in person. */
+async function loadSharedMarketFeed(citySlug: string | undefined, activeAisle: string) {
   const city = citySlug ? await getCityBySlug(citySlug) : await getCurrentCity();
   if (!city) {
     return {
@@ -491,7 +499,6 @@ export async function getCityMarketFeed(citySlug?: string, activeAisle: string =
       categories: [{ id: 'all', label: 'All Goods', count: 0 }],
       storeSectors: [],
       deliveryHubs: [],
-      defaultAddress: null,
       topSearchTags: [],
     };
   }
@@ -509,15 +516,6 @@ export async function getCityMarketFeed(citySlug?: string, activeAisle: string =
     name: l.name || l.address || 'Retail Hub',
     address: l.address,
   }));
-
-  let defaultAddress: string | null = null;
-  const session = await getServerSession(authOptions).catch(() => null);
-  if (session?.user?.personId) {
-    try {
-      const profile = await db.orm.public.ResidentProfile.where({ personId: session.user.personId }).all().first();
-      defaultAddress = profile?.defaultDeliveryAddress ?? null;
-    } catch {}
-  }
 
   // 1. Dynamically derive Shop Sectors (Store-level categories)
   const sectorMap = new Map<string, { id: string; label: string; count: number }>();
@@ -592,19 +590,15 @@ export async function getCityMarketFeed(citySlug?: string, activeAisle: string =
     ])
   ).slice(0, 6);
 
-  const result = {
+  return {
     stores,
     products,
     campaigns,
     categories,
     storeSectors,
     deliveryHubs,
-    defaultAddress,
     topSearchTags,
   };
-
-  marketFeedCache.set(cacheKey, { data: result, timestamp: Date.now() });
-  return result;
 }
 
 export async function getCityMartProduct(productId: string) {
